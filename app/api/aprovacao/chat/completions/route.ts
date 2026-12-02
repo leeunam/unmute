@@ -9,7 +9,7 @@ import { isStepCount, streamText, tool } from "ai";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { aprovarOferta, cancelarTarefa, compra, contextoAprovacao, fornecedorNomeado } from "@/lib/compra";
-import { comReserva, feita, feitaModelId, feitaModeloReserva, feitaReasoning } from "@/lib/feita";
+import { comReserva, feita, feitaModelId, feitaModeloReserva, feitaReasoning, PROBLEMA_TECNICO } from "@/lib/feita";
 import { sanear, SEM_FALA, type MensagemOpenAI } from "@/lib/historico";
 
 const PROMPT_APROVACAO = `Você é o assistente de inteligência artificial do Desenrola Agro. Você ligou para dois fornecedores em nome do produtor e acabou de dizer a ele qual oferta recomenda. Agora ele decide.
@@ -78,11 +78,13 @@ export async function POST(req: NextRequest) {
     providerOptions: { feita: { reasoning: feitaReasoning(m) } } as never,
     onError: ({ error }) => console.error("[aprovacao] erro", m, error instanceof Error ? error.message : error),
   });
-  // Se o gateway der erro, uma 2ª tentativa com outro modelo (lib/feita.ts).
+  // Se o gateway der erro, uma 2ª tentativa com outro modelo (lib/feita.ts). Chave sem crédito troca antes, no fetch.
+  let semChave = false;
   const partes = (falou: () => boolean) =>
     comReserva(() => criar(modelo).fullStream, () => criar(feitaModeloReserva()).fullStream, "aprovacao", {
       signal: req.signal,
       falou,
+      semChave: () => (semChave = true),
     });
 
   const enc = new TextEncoder();
@@ -122,6 +124,7 @@ export async function POST(req: NextRequest) {
           falar(part.text);
         }
         if (semFala) falar(SEM_FALA);
+        else if (semChave && !resposta) falar(PROBLEMA_TECNICO); // nenhuma chave funcionou
         else if (falaTool) falar(resposta ? ` ${falaTool}` : falaTool);
         else if (!resposta) {
           const c = compra();

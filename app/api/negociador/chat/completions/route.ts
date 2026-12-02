@@ -11,7 +11,7 @@
 import { streamText, tool, type ModelMessage } from "ai";
 import { NextRequest } from "next/server";
 import { avancar } from "@/lib/compra";
-import { comReserva, feita, feitaModelId, feitaModeloReserva, feitaReasoning } from "@/lib/feita";
+import { comReserva, feita, feitaModelId, feitaModeloReserva, feitaReasoning, PROBLEMA_TECNICO } from "@/lib/feita";
 import { sanear, SEM_FALA, type MensagemOpenAI } from "@/lib/historico";
 import {
   conferirFrase,
@@ -183,10 +183,12 @@ export async function POST(req: NextRequest) {
     let buffer = "";
     let encerrouAgora = false;
     const falasTool: string[] = [];
-    // Se o gateway der erro, uma 2ª tentativa com outro modelo (lib/feita.ts).
+    // Se o gateway der erro, uma 2ª tentativa com outro modelo (lib/feita.ts). Chave sem crédito troca antes, no fetch.
+    let semChave = false;
     const partes = comReserva(() => criar(modelo).fullStream, () => criar(feitaModeloReserva()).fullStream, "negociador", {
       signal: req.signal,
       falou: () => !!dito,
+      semChave: () => (semChave = true),
       // O que a 1ª juntou (texto degenerado, frase cortada) não entra na fala da 2ª.
       recomecar: () => {
         buffer = "";
@@ -221,7 +223,9 @@ export async function POST(req: NextRequest) {
     for (const f of falasTool) for (const frase of f.split(/(?<=[.!?…])\s+/)) soltar(frase, true);
 
     const tentouSair = bloqueios.some((b) => b.startsWith("despedida_cedo"));
-    if (encerrouAgora) {
+    if (semChave && !dito) {
+      falar(PROBLEMA_TECNICO); // nenhuma chave funcionou: não encerra nem pergunta de novo
+    } else if (encerrouAgora) {
       falar(despedida(l)); // encerrar_ligacao passou: a despedida é do código
     } else if (podeEncerrar(l) && (despediuSe || !dito)) {
       // Oferta completa e o modelo se despediu (ou calou): o código encerra.
