@@ -65,6 +65,7 @@ O terminal do servidor imprime, a cada turno, o tempo até o primeiro token na n
 |---|---|
 | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` | [console.agora.io](https://console.agora.io) → projeto → Config. O projeto precisa ter o App Certificate ligado. |
 | `FEITA_API_KEY` | feita.ai → API Keys |
+| `FEITA_API_KEYS` (opcional) | Várias chaves da feita.ai, separadas por vírgula. Chave que der 401, 402 ou 403 fica fora por 1 hora e a chamada vai na hora com a próxima; se todas falharem, a agente diz que teve um problema técnico. |
 | `LLM_PROXY_SECRET` | Qualquer segredo: `openssl rand -hex 24` |
 
 Reconhecimento de fala e voz não precisam de chave: usam o modo gerenciado da Agora.
