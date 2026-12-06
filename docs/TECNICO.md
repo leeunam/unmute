@@ -46,7 +46,7 @@ npm run build && npm start   # num terminal (dev também funciona, mas compila a
 npm run tunel                # noutro: mostra um endereço https://…trycloudflare.com
 ```
 
-Abra **o endereço do túnel** no navegador, clique em **Falar com o agente**, permita o microfone e diga o pedido,
+Abra **a rota `/voz` no endereço do túnel** no navegador, clique em **Falar com o agente**, permita o microfone e diga o pedido,
 por exemplo: "Oi, preciso falar com meu fornecedor de combustível, pra reabastecer até quinta. Desenrola um preço de
 até 15 mil." O cartão **Pedido** se preenche enquanto você fala.
 A Agora precisa chamar a nossa rota de LLM pela internet. Por isso o app é aberto pelo túnel, e o servidor
@@ -76,12 +76,12 @@ Reconhecimento de fala e voz não precisam de chave: usam o modo gerenciado da A
 URL=https://<endereço-do-túnel> ./scripts/audio-falso.sh
 ```
 
-Precisa do `ffmpeg`. O Chrome abre em `/?auto=75`: a conversa começa sozinha, encerra depois de 75 s e o terminal
+Precisa do `ffmpeg`. O Chrome abre em `/voz?auto=75`. A conversa começa sozinha, encerra depois de 75 s e o terminal
 do servidor imprime as linhas `[latencia-navegador]` e `[latencia-agora]`.
 
 ### A compra inteira: A, depois B, comparar e fechar
 
-1. O produtor faz o pedido por voz. Quando o agente confirma e ele diz "pode ligar", a compra começa e a sessão do
+1. O produtor abre `/voz` e faz o pedido por voz. Quando o agente confirma e ele diz "pode ligar", a compra começa e a sessão do
    produtor termina sozinha depois da frase do agente. Reserva: o botão **Ligar para os fornecedores** no cartão
    **Compra**.
 2. Quem faz o fornecedor A abre **`/fornecedor/a`** (no celular ou noutra aba) e quem faz o B abre **`/fornecedor/b`**.

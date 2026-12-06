@@ -7,6 +7,13 @@
 # A página começa sozinha (?auto=75), encerra depois de 75 s e o terminal do
 # npm run dev imprime as linhas [latencia-navegador] e [latencia-agora].
 set -euo pipefail
+origem="${URL:-http://localhost:3000}"
+sala="${origem%/}/voz?auto=75"
+# Permite conferir o destino no Linux/CI sem gerar áudio nem abrir o Chrome.
+if [[ "${1:-}" == "--mostrar-url" ]]; then
+  printf '%s\n' "$sala"
+  exit 0
+fi
 dir="$(mktemp -d)"
 frases=(
   "Oi, tudo bem? Eu preciso comprar diesel para a fazenda."
@@ -34,4 +41,4 @@ open -na "Google Chrome" --args \
   --autoplay-policy=no-user-gesture-required \
   --disable-features=AudioServiceSandbox \
   "--use-file-for-fake-audio-capture=$dir/fala.wav%noloop" \
-  "${URL:-http://localhost:3000}/?auto=75"
+  "$sala"

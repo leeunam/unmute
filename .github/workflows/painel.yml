@@ -16,6 +16,13 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run test:painel
+      - name: Verificar as regras da compra e da voz sem serviços externos
+        run: npx --yes tsx@4.20.6 --test scripts/compra.test.ts scripts/historico.test.ts scripts/regras-negociador.test.ts scripts/rotacao-chaves.test.ts
+      - name: Conferir a rota do ensaio de voz sem abrir o microfone
+        shell: bash
+        run: |
+          test "$(env -u URL bash scripts/audio-falso.sh --mostrar-url)" = 'http://localhost:3000/voz?auto=75'
+          test "$(URL=https://exemplo.invalid/ bash scripts/audio-falso.sh --mostrar-url)" = 'https://exemplo.invalid/voz?auto=75'
       - run: npm run typecheck
       - run: npm run build
       - name: Conferir a aplicação compilada
