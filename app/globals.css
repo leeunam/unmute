@@ -186,7 +186,7 @@
   --shadow-focus: var(--shadow-focus);
   --shadow-bubble: var(--shadow-bubble);
 
-  --font-sans: var(--font-plex), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans:  ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 @layer base {

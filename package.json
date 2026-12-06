@@ -8,7 +8,9 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "tunel": "cloudflared tunnel --url http://localhost:3000",
-    "medir-llm": "node --env-file=.env.local scripts/medir-llm.mjs"
+    "medir-llm": "node --env-file=.env.local scripts/medir-llm.mjs",
+    "painel": "node scripts/painel.mjs",
+    "test:painel": "node scripts/painel.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.94",

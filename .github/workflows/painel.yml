@@ -1,0 +1,29 @@
+name: Verificar painel de compras
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  painel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:painel
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Conferir a aplicação compilada
+        shell: bash
+        run: |
+          npm start >/tmp/desenrola-next.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for _ in {1..30}; do curl -fsS http://localhost:3000/api/campo > /tmp/campo.json && break; sleep 1; done
+          grep -q '"usuario":null' /tmp/campo.json
+          curl -fsS http://localhost:3000/campo/index.html | grep -q 'Painel de compras'
+          curl -fsS http://localhost:3000/voz > /dev/null
