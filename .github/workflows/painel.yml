@@ -27,3 +27,9 @@ jobs:
           grep -q '"usuario":null' /tmp/campo.json
           curl -fsS http://localhost:3000/campo/index.html | grep -q 'Painel de compras'
           curl -fsS http://localhost:3000/voz > /dev/null
+          node scripts/painel-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: telas-do-painel
+          path: /tmp/desenrola-telas/
