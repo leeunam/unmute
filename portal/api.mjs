@@ -26,7 +26,7 @@ export async function handle(req){
  const u=old&&one('SELECT c.id,c.nome,c.papel,c.org,o.nome AS orgnome,o.demo FROM sessao s JOIN conta c ON c.id=s.conta JOIN org o ON o.id=c.org WHERE s.chave=? AND s.vence>?',old,Date.now());
  if(req.method==='GET')return u?reply(overview(u)):reply({usuario:null});
  if(req.method!=='POST')return reply({erro:'Método inválido.'},405);
- const origin=req.headers.get('origin');if(origin&&new URL(origin).host!==url.host&&origin!==process.env.PUBLIC_URL)fail('Origem inválida.',403);
+ const origin=req.headers.get('origin');if(origin&&new URL(origin).host!==(req.headers.get('host')||url.host)&&origin!==process.env.PUBLIC_URL)fail('Origem inválida.',403);
  if(!req.headers.get('content-type')?.startsWith('application/json'))fail('Envie JSON.',415);
  const raw=await req.text();if(raw.length>100000)fail('Lote muito grande.',413);
  let b;try{b=JSON.parse(raw)}catch{fail('JSON inválido.')};if(!b||typeof b!=='object')fail('Pedido inválido.');

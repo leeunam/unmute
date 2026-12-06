@@ -8,6 +8,7 @@ await mkdir(out,{recursive:true});
 try {
  for(const [width,height] of [[360,800],[1440,900]]) {
   const page=await browser.newPage();await page.setViewport({width,height});page.setDefaultTimeout(12000);
+  page.on('response',async r=>{if(r.url().endsWith('/api/campo')&&r.status()>=400)console.error('Resposta do painel',r.status(),await r.text())});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const find=async selector=>{await page.waitForSelector(selector,{visible:true});return selector};
   const click=async selector=>page.click(await find(selector));
