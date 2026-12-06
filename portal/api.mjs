@@ -4,7 +4,7 @@ const day=86400000;
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})};
 const txt=(val,max=100,min=1)=>{if(typeof val!=='string'||val.trim().length<min||val.trim().length>max)fail('Confira os campos e os limites de tamanho.');return val.trim()};
 const integer=(n,max)=>{if(!Number.isSafeInteger(n)||n<1||n>max)fail('Informe um valor positivo dentro do limite.');return n};
-const ufOk=s=>{if(!' AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO '.includes(' '+txt(s,2,2)+' '))fail('Selecione uma UF brasileira.');return s};
+const ufOk=s=>{const uf=txt(s,2,2).toUpperCase();if(!' AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO '.includes(' '+uf+' '))fail('Selecione uma UF brasileira.');return uf};
 const iso=s=>{if(!/^\d{4}-\d\d-\d\d$/.test(s)||!Number.isFinite(Date.parse(s))||new Date(s).toISOString().slice(0,10)!==s)fail('Data inválida.');return s};
 const email=v=>{const s=txt(v,180).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))fail('Confira seu e-mail.');return s};
 const role=(u,p)=>{if(u.papel!==p)fail('Função indisponível para este perfil.',403)};
@@ -48,9 +48,9 @@ export async function handle(req){
  if(ac==='cooperado'){role(u,'cooperativa');const e=email(b.email),nome=txt(b.nome);if(u.demo&&!/@example\.(org|com|net)$/.test(e))fail('Na demonstração, use um e-mail fictício @example.org.');if(one('SELECT id FROM conta WHERE email=?',e))fail('Este e-mail já está cadastrado.',409);
  const c=token();run("INSERT INTO conta(org,nome,email,papel,convite,vence)VALUES(?,?,?,'produtor',?,?)",u.org,nome,e,hash(c),Date.now()+7*day);return reply({codigo:c})}
  if(ac==='contatos'){if(!Array.isArray(b.itens)||b.itens.length<1||b.itens.length>200)fail('Use até 200 contatos por lote.');
- const qtd=tx(()=>b.itens.reduce((sum,x)=>{if(!x||!['cliente','fornecedor'].includes(x.tipo))fail('Escolha cliente ou fornecedor.');
+ const qtd=tx(()=>b.itens.reduce((sum,x,i)=>{try{if(!x||!['cliente','fornecedor'].includes(x.tipo))fail('Escolha cliente ou fornecedor.');
  const f=x.fonte?txt(x.fonte,1200):'';if(f&&!/^https:\/\//i.test(f))fail('Fonte inválida.');
- return sum+Number(run('INSERT INTO contato(dono,tipo,nome,cidade,uf,canal,fonte)VALUES(?,?,?,?,?,?,?) ON CONFLICT(dono,tipo,nome,cidade,uf) DO NOTHING',u.id,x.tipo,txt(x.nome),txt(x.cidade,70),ufOk(x.uf),txt(x.canal,160),f).changes)},0));return reply({qtd})}
+ return sum+Number(run('INSERT INTO contato(dono,tipo,nome,cidade,uf,canal,fonte)VALUES(?,?,?,?,?,?,?) ON CONFLICT(dono,tipo,nome,cidade,uf) DO NOTHING',u.id,x.tipo,txt(x.nome),txt(x.cidade,70),ufOk(x.uf),txt(x.canal,160),f).changes)}catch(e){if(e.status&&b.itens.length>1)e.message=`Registro ${i+1} do lote: ${e.message}`;throw e}},0));return reply({qtd})}
  if(ac==='buscar'){limit('busca:'+u.id,15);limit('busca-geral',100);return reply(await buscar(txt(b.cidade,70),ufOk(b.uf),txt(b.produto,70)))}
  if(ac==='exemplo'){
  role(u,'produtor');if(!u.demo)fail('Disponível apenas na demonstração.',403);
