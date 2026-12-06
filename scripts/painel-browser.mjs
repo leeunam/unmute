@@ -7,7 +7,7 @@ const out=process.env.PAINEL_PRINTS||'/tmp/desenrola-telas';
 await mkdir(out,{recursive:true});
 try {
  for(const [width,height] of [[360,800],[1440,900]]) {
-  const page=await browser.newPage();await page.setViewport({width,height});page.setDefaultTimeout(12000);
+  const context=await browser.createBrowserContext();const page=await context.newPage();await page.setViewport({width,height});page.setDefaultTimeout(12000);
   page.on('response',async r=>{if(r.url().endsWith('/api/campo')&&r.status()>=400)console.error('Resposta do painel',r.status(),await r.text())});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const find=async selector=>{await page.waitForSelector(selector,{visible:true});return selector};
@@ -22,6 +22,6 @@ try {
   await click('[data-act=trocar]');await page.waitForFunction(()=>document.querySelector('h1')?.textContent==='Minha cooperativa');
   assert.ok(await page.evaluate(()=>document.querySelector('#content').textContent.includes('1 cotação(ões)')));
   await fits();await page.screenshot({path:`${out}/cooperativa-${width}.png`,fullPage:true});
-  await page.reload();await find('[data-act=convidar]');assert.deepEqual(errors,[]);await page.close();console.log(`Perfis e aprovação testados em ${width} × ${height}.`);
+  await page.reload();await find('[data-act=convidar]');assert.deepEqual(errors,[]);await context.close();console.log(`Perfis e aprovação testados em ${width} × ${height}.`);
  }
 } finally {await browser.close()}
