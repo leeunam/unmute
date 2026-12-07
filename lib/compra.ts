@@ -16,10 +16,10 @@ import {
   fecharPedidoVoz,
   gravarComparacaoVoz,
   gravarPropostaVoz,
-  interromperPedidoVoz,
+  interromperPedidosVoz,
   mudarEstadoVoz,
   pedidoVoz,
-  pedidoVozPendente,
+  retomarPedidoVoz,
   type PedidoVozRow,
   type PropostaVoz,
   type TarefaVoz,
@@ -73,8 +73,8 @@ type Compra = {
 type Sessao = { pedido?: number; antes: Marco[]; gravado: Record<string, string> };
 const g = globalThis as unknown as { __compra?: Sessao };
 const nova = (pedido?: number): Sessao => ({ pedido, antes: [{ estado: "CRIADA", em: Date.now() }], gravado: {} });
-// Primeira consulta depois de um restart: retoma a compra que esperava o "fecha", se houver.
-const sessao = () => (g.__compra ??= nova(pedidoVozPendente()));
+// Primeira consulta depois de um restart: retoma a compra que esperava o "fecha" há pouco, se houver.
+const sessao = () => (g.__compra ??= nova(retomarPedidoVoz()));
 
 const idDoNome = (nome: string) => FORNECEDORES.find((f) => f.nome === nome)?.id ?? nome;
 const reais = (c: number | null) => (c === null ? undefined : c / 100);
@@ -110,10 +110,10 @@ export function compra(): Compra {
   return { estado: s.antes.at(-1)!.estado, historico: s.antes };
 }
 
-/** Sessão de voz nova: a compra anterior fica no painel (cancelada, se ficou no meio). */
+/** Sessão de voz nova: as compras anteriores ficam no painel (canceladas, se ficaram no meio). */
 export function resetarCompra() {
-  const s = sessao();
-  if (s.pedido !== undefined) interromperPedidoVoz(s.pedido);
+  sessao();
+  interromperPedidosVoz();
   g.__compra = nova();
   resetarLigacoes();
 }

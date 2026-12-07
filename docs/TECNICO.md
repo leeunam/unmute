@@ -113,9 +113,9 @@ demonstração fixo ("Fazenda Ipê", da "Cooperativa Horizonte", `org.demo = 2`,
   e uma proposta completa que a comparação não descartou. A voz lê o mesmo pedido, então vê o fechamento do painel.
 
 Em memória fica só a ligação em andamento (conversa, táticas), que não sobrevive a um restart de qualquer jeito: o
-agente da Agora cai junto. Depois de um restart, a compra que esperava o "fecha" é retomada (a volta ao produtor só
-precisa da comparação e da frase, que estão no banco). Uma compra que estava no meio das ligações fica parada no
-painel nesse estado. Uma sessão de voz nova marca a compra anterior que ficou no meio como `CANCELADA`.
+agente da Agora cai junto. Depois de um restart, a compra que esperava o "fecha" há menos de 30 minutos é retomada
+(a volta ao produtor só precisa da comparação e da frase, que estão no banco). As outras compras por voz abertas não têm
+como seguir e ficam `CANCELADA` no painel. Uma sessão de voz nova também cancela as compras que ficaram no meio.
 
 No painel, a sala da voz abre em `/painel?voz` (o link da tela de voz) ou pelo botão **Acompanhar a compra por voz**.
 O painel consulta a cada 2 s enquanto mostra a lista ou uma cotação por voz e só redesenha quando algo mudou. A

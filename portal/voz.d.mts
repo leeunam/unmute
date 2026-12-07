@@ -46,5 +46,5 @@ export function mudarEstadoVoz(id: number, estado: string): void;
 export function gravarPropostaVoz(id: number, nome: string, x: PropostaVoz): void;
 export function gravarComparacaoVoz(id: number, frase: string, avaliadas: { nome: string; marcas: string[]; motivo?: string }[]): void;
 export function fecharPedidoVoz(id: number, ofertaId: number): { ok: boolean; erro?: string };
-export function interromperPedidoVoz(id: number): void;
-export function pedidoVozPendente(): number | undefined;
+export function retomarPedidoVoz(janela?: number): number | undefined;
+export function interromperPedidosVoz(exceto?: number): void;

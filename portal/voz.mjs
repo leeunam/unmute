@@ -154,17 +154,25 @@ export function fecharPedidoVoz(id, ofertaId) {
 }
 
 /**
- * Depois de um restart, a compra que esperava o "fecha" continua: a comparação e a frase estão aqui, e a volta
- * ao produtor não precisa das ligações. Uma compra que estava no meio das ligações não volta (o agente caiu).
+ * Primeira consulta depois de um restart. A compra que esperava o "fecha" há pouco tempo continua: a comparação e a
+ * frase estão aqui, e a volta ao produtor não precisa das ligações. As outras compras abertas não têm como seguir
+ * (o agente e a tarefa em memória caíram): ficam CANCELADAS no painel, em vez de parecer que ainda estão ligando.
  */
-export function pedidoVozPendente() {
-  return one(
-    "SELECT id FROM pedido WHERE origem='voz' AND estado IN ('OFERTAS_COLETADAS','AGUARDANDO_APROVACAO') ORDER BY id DESC LIMIT 1",
-  )?.id;
+export function retomarPedidoVoz(janela = 30 * 60e3) {
+  const p = one(
+    "SELECT id,historico FROM pedido WHERE origem='voz' AND estado IN ('OFERTAS_COLETADAS','AGUARDANDO_APROVACAO') ORDER BY id DESC LIMIT 1",
+  );
+  const ultimo = p ? JSON.parse(p.historico || "[]").at(-1)?.em : undefined;
+  const id = ultimo > Date.now() - janela ? p.id : undefined;
+  interromperPedidosVoz(id);
+  return id;
 }
 
-/** Uma sessão de voz nova começou: a compra que ficou no meio não espera mais decisão. */
-export function interromperPedidoVoz(id) {
-  const p = one("SELECT estado FROM pedido WHERE id=? AND origem='voz'", id);
-  if (p && ABERTOS.includes(p.estado)) mudarEstadoVoz(id, "CANCELADA");
+/** Uma sessão de voz nova começou: nenhuma compra por voz que ficou no meio espera mais decisão. */
+export function interromperPedidosVoz(exceto) {
+  const abertas = all(
+    `SELECT id FROM pedido WHERE origem='voz' AND estado IN (${ABERTOS.map(() => "?").join(",")})`,
+    ...ABERTOS,
+  );
+  for (const p of abertas) if (p.id !== exceto) mudarEstadoVoz(p.id, "CANCELADA");
 }

@@ -56,6 +56,16 @@ function ligarParaAeB(jaTocando = false) {
   avancar();
 }
 
+/** Restart: fecha o banco e esquece tudo o que estava em memória. */
+function reiniciar() {
+  fechar();
+  const g = globalThis as Record<string, unknown>;
+  delete g.__compra;
+  delete g.__ligacoes;
+  delete g.__atual;
+  delete g.__tarefa;
+}
+
 /** Uma sessão do painel na sala da voz, e as chamadas à API do painel com ela. */
 async function painel(papel: "produtor" | "cooperativa" = "produtor") {
   const r = await handle(
@@ -182,13 +192,7 @@ test("o estado sobrevive a reabrir o banco: a volta ao produtor e o \"fecha\" fu
   ligarParaAeB();
   produtorAtendeu();
 
-  // Restart: fecha o banco e esquece tudo o que estava em memória.
-  fechar();
-  const g = globalThis as Record<string, unknown>;
-  delete g.__compra;
-  delete g.__ligacoes;
-  delete g.__atual;
-  delete g.__tarefa;
+  reiniciar();
 
   const c = compra();
   assert.equal(c.pedido, id);
@@ -197,6 +201,23 @@ test("o estado sobrevive a reabrir o banco: a volta ao produtor e o \"fecha\" fu
   assert.match(c.frase!, /Fecho com o A\?$/);
   assert.equal(aprovarOferta("a").ok, true);
   assert.equal(pedido(id).estado, "FECHADA");
+});
+
+test("depois de um restart, compra velha ou parada no meio das ligações não volta para a tela de voz", (t) => {
+  hoje(t);
+  const parada = pedirPorVoz();
+  iniciarLigacoes(); // o servidor cai durante a ligação para A
+  reiniciar();
+  assert.equal(compra().estado, "CRIADA");
+  assert.equal(pedido(parada).estado, "CANCELADA", "no painel ela não fica \"ligando\" para sempre");
+
+  const velha = pedirPorVoz();
+  ligarParaAeB();
+  produtorAtendeu();
+  t.mock.timers.setTime(HOJE + 2 * 3600e3); // ninguém disse "fecha" e o servidor reiniciou duas horas depois
+  reiniciar();
+  assert.equal(compra().estado, "CRIADA", "a tela de voz não toca com propostas velhas");
+  assert.equal(pedido(velha).estado, "CANCELADA");
 });
 
 test("um pedido novo por voz deixa o anterior no painel, cancelado se ficou no meio", (t) => {
