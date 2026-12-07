@@ -9,12 +9,20 @@ import type { IAgoraRTCClient, IMicrophoneAudioTrack, IRemoteAudioTrack } from "
 import type { Resumo } from "@/lib/resumo";
 import { Celular, type ModoCelular } from "@/components/fornecedor/celular";
 import { CartaoLatencia } from "@/components/produtor/cartao-latencia";
+import dynamic from "next/dynamic";
+import type { FixtureFornecedor } from "@/lib/pior-caso/fornecedor";
 
 type Visao = { status: "livre" | "tocando" | "em_andamento" | "encerrada" | "recusada"; chamador?: string; descricao?: string };
 type Sessao = { appId: string; channel: string; uid: number; token: string; agentId: string };
 type Turnos = { turnos: { turno: number; inicio: string; fim: string; e2e_ms: number | null; segmentos: Record<string, number> }[]; resumo: Resumo };
 
 const SILENCIO_PARA_DESLIGAR_MS = 1200;
+
+// O toggle de dados de pior caso: só em desenvolvimento (em produção, nem entra no bundle).
+const AlternarFornecedor =
+  process.env.NODE_ENV !== "production"
+    ? dynamic(() => import("@/components/dev/alternar-dados").then((m) => m.AlternarFornecedor))
+    : null;
 
 export default function Fornecedor() {
   const { id } = useParams<{ id: string }>();
@@ -33,9 +41,29 @@ export default function Fornecedor() {
   const faseRef = useRef(fase);
   faseRef.current = fase;
   const ultimoSomAgente = useRef(0);
+  const [fixture, setFixture] = useState<FixtureFornecedor | null>(null);
 
   // Consulta o "telefone" a cada 700 ms.
+  // Em desenvolvimento, ?data=tocando troca o telefone pelo fixture (lib/pior-caso/fornecedor.ts) e não consulta nada.
   useEffect(() => {
+    // Só em desenvolvimento: em produção o bloco some, e o fixture nem entra no bundle.
+    if (process.env.NODE_ENV !== "production") {
+      const dados = new URLSearchParams(location.search).get("data");
+      if (dados && dados !== "demo") {
+        import("@/lib/pior-caso/fornecedor").then(({ FORNECEDOR }) => {
+          const f = FORNECEDOR[dados] ?? FORNECEDOR.tocando;
+          setFixture(f);
+          setVisao(f.visao);
+          setFase(f.fase);
+          setSegundos(f.segundos);
+          setAgenteFalando(f.agenteFalando);
+          setStatus(f.status);
+          setErro(f.erro);
+          setTurnos(f.turnos);
+        });
+        return;
+      }
+    }
     let vivo = true;
     const tick = async () => {
       try {
@@ -53,7 +81,7 @@ export default function Fornecedor() {
 
   // Relógio da ligação e volume do agente (para desligar só depois da despedida terminar).
   useEffect(() => {
-    if (fase !== "falando" && fase !== "desligando") return;
+    if (fixture || (fase !== "falando" && fase !== "desligando")) return;
     const inicio = Date.now();
     const t = setInterval(() => {
       setSegundos(Math.floor((Date.now() - inicio) / 1000));
@@ -62,7 +90,7 @@ export default function Fornecedor() {
       setAgenteFalando(Date.now() - ultimoSomAgente.current < 300);
     }, 100);
     return () => clearInterval(t);
-  }, [fase]);
+  }, [fase, fixture]);
 
   // O código do servidor decidiu que a ligação acabou: espera a despedida e desliga.
   useEffect(() => {
@@ -156,6 +184,7 @@ export default function Fornecedor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visao.status, fase]);
 
+  const semAcao = () => {};
   const tocando = visao.status === "tocando" && fase === "espera";
   const mmss = `${String(Math.floor(segundos / 60)).padStart(2, "0")}:${String(segundos % 60).padStart(2, "0")}`;
 
@@ -178,9 +207,9 @@ export default function Fornecedor() {
         fornecedor={id.toUpperCase()}
         duracao={mmss}
         agenteFalando={agenteFalando}
-        onAtender={atender}
-        onRecusar={recusar}
-        onDesligar={desligar}
+        onAtender={fixture ? semAcao : atender}
+        onRecusar={fixture ? semAcao : recusar}
+        onDesligar={fixture ? semAcao : desligar}
       />
       <p className="status mt-6 text-center">{status}</p>
       {erro && <p className="erro max-w-md text-center">{erro}</p>}
@@ -189,6 +218,7 @@ export default function Fornecedor() {
           <CartaoLatencia navegador={null} agora={turnos} />
         </div>
       )}
+      {AlternarFornecedor && <AlternarFornecedor />}
     </main>
   );
 }

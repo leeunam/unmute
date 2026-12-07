@@ -14,7 +14,9 @@ import { cn } from "@/lib/utils";
 const FRASE =
   "O A sai por catorze mil e duzentos reais, com entrega na quarta. O B é mais barato, mas só entrega na sexta. Fecho com o A?";
 
-type Item = { tipo: "fala"; quem: "produtor" | "agente"; texto: string } | { tipo: "nota" | "recomendacao" | "fechou" };
+export type Item = { tipo: "fala"; quem: "produtor" | "agente"; texto: string } | { tipo: "nota" | "recomendacao" | "fechou" };
+/** O que a conversa mostra. As falas seguem a ordem de ITENS: os quadros abaixo contam por posição. */
+export type Roteiro = { itens: Item[]; frase: string; fechou: { com: string; total: string } };
 
 const ITENS: Item[] = [
   { tipo: "fala", quem: "produtor", texto: "Oi, preciso de diesel pra reabastecer até quinta. Desenrola um preço de até quinze mil." },
@@ -53,9 +55,11 @@ const QUADROS: Quadro[] = [
 ];
 const FINAL = QUADROS.length - 1;
 
+const ROTEIRO: Roteiro = { itens: ITENS, frase: FRASE, fechou: { com: "A", total: "R$ 14.200" } };
+
 const nada = () => {};
 
-function Conteudo({ item, nota }: { item: Item; nota?: string }) {
+function Conteudo({ item, nota, roteiro }: { item: Item; nota?: string; roteiro: Roteiro }) {
   if (item.tipo === "fala")
     return (
       <ChatBubble direction={item.quem === "produtor" ? "outbound" : "inbound"} signature={item.quem === "produtor" ? "Você" : "Agente"}>
@@ -74,19 +78,19 @@ function Conteudo({ item, nota }: { item: Item; nota?: string }) {
         {nota ?? "Ligou para o A e para o B"}
       </p>
     );
-  if (item.tipo === "recomendacao") return <Recomendacao frase={FRASE} />;
+  if (item.tipo === "recomendacao") return <Recomendacao frase={roteiro.frase} />;
   return (
     <div className="flex items-center gap-2.5 self-stretch rounded-2xl bg-status-success-bg px-4 py-3 text-status-success-ink">
       <SealCheck weight="fill" className="size-6 shrink-0" />
       <p className="text-[15px] font-semibold">
-        Fechada com o A · <span className="tabular-nums">R$ 14.200</span>
+        Fechada com o {roteiro.fechou.com} · <span className="tabular-nums">{roteiro.fechou.total}</span>
       </p>
     </div>
   );
 }
 
 /** A conversa do produtor com o agente, tocando em loop; o celular do fornecedor ao lado, nas telas largas (a partir de 1280 px). */
-export function DemoConversa() {
+export function DemoConversa({ roteiro = ROTEIRO }: { roteiro?: Roteiro }) {
   const [q, setQ] = useState(0);
   const [sumindo, setSumindo] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
@@ -187,9 +191,9 @@ export function DemoConversa() {
             className={cn("rola-mock flex flex-col gap-2.5 p-4", sumindo && "opacity-0")}
             style={{ transform: `translateY(${-desce}px)` }}
           >
-            {ITENS.map((item, i) => (
+            {roteiro.itens.map((item, i) => (
               <div key={i} data-on={i < quadro.itens} className="passo-mock flex flex-col">
-                <Conteudo item={item} nota={quadro.nota} />
+                <Conteudo item={item} nota={quadro.nota} roteiro={roteiro} />
               </div>
             ))}
           </div>
