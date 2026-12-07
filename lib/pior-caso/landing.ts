@@ -1,7 +1,8 @@
 // Fixture de pior caso da landing (/?data=pior). Só em desenvolvimento (import dinâmico em app/page.tsx).
 // A landing desenha constantes; aqui estão as mesmas constantes com o texto que um dia pode chegar nelas:
 // uma 13ª capacidade (o grid é de 3), um título longo, um número em reais, e a conversa do topo com nomes e valores
-// grandes. A seção Três tempos fica de fora: ela está sendo trocada (PRs #29 e #30).
+// grandes. O Como funciona e os Outros caminhos desenham o texto fixo da demo (não recebem dados): foram conferidos
+// a 320, 390 e 1440 px com este fixture na página.
 import type { Item, Roteiro } from "@/components/landing/demo-conversa";
 import { CAPACIDADES, type Capacidade } from "@/lib/capacidades";
 

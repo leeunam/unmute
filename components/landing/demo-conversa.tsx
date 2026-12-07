@@ -83,7 +83,7 @@ function Conteudo({ item, nota, roteiro }: { item: Item; nota?: string; roteiro:
     <div className="flex items-center gap-2.5 self-stretch rounded-2xl bg-status-success-bg px-4 py-3 text-status-success-ink">
       <SealCheck weight="fill" className="size-6 shrink-0" />
       <p className="text-[15px] font-semibold">
-        Fechada com o {roteiro.fechou.com} · <span className="tabular-nums">{roteiro.fechou.total}</span>
+        Fechada com o {roteiro.fechou.com} · <span className="whitespace-nowrap tabular-nums">{roteiro.fechou.total}</span>
       </p>
     </div>
   );

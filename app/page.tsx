@@ -71,6 +71,20 @@ const NUMEROS: { valor: string; unidade?: string; rotulo: string }[] = [
 ];
 
 // As regras que o código garante, na voz do produtor (lib/negociacao.ts, lib/compra.ts).
+// Largura de um valor na fonte display, em em, medida no navegador: algarismo 0,4; ponto e vírgula 0,19; espaço 0,1;
+// travessão 0,3; o resto (R, $, %) 0,45, com folga. Com ela, um valor longo encolhe até caber na coluna, sem quebrar.
+const emDoValor = (v: string) =>
+  [...v].reduce((s, c) => s + (/\d/.test(c) ? 0.4 : /[.,]/.test(c) ? 0.19 : c === " " ? 0.1 : /[–-]/.test(c) ? 0.3 : 0.45), 0);
+
+// A última capacidade, quando sobra sozinha numa linha da grade, ocupa a linha inteira: a borda de baixo fecha a
+// grade de ponta a ponta, e o texto fica na largura de uma coluna. Duas colunas (sm) e três (lg), cada uma no seu
+// intervalo, para as regras não brigarem.
+const ULTIMA_CAPACIDADE = [
+  "sm:max-lg:last:odd:col-span-2 sm:max-lg:last:odd:[&>*]:max-w-[calc(50%-12px)]",
+  "lg:last:[&:nth-child(3n+1)]:col-span-3 lg:last:[&:nth-child(3n+1)]:[&>*]:max-w-[calc(33.333%-21.33px)]",
+  "lg:last:[&:nth-child(3n+2)]:col-span-2 lg:last:[&:nth-child(3n+2)]:[&>*]:max-w-[calc(50%-32px)]",
+].join(" ");
+
 const REGRAS = [
   "Diz que é uma inteligência artificial logo no alô.",
   "Não sabe o seu teto: leva só uma meta de preço.",
@@ -415,7 +429,10 @@ export default async function Landing({ searchParams }: { searchParams: Busca })
             {capacidades.map((c) => {
               const I = ICONE_CAPACIDADE[c.id] ?? Plant;
               return (
-                <li key={c.id} className="flex flex-col border-b border-border py-8 sm:px-6 sm:odd:pl-0 lg:px-8 lg:odd:pl-8 lg:[&:nth-child(3n+1)]:pl-0 lg:[&:nth-child(3n)]:pr-0">
+                <li
+                  key={c.id}
+                  className={`flex flex-col border-b border-border py-8 sm:px-6 sm:odd:pl-0 lg:px-8 lg:odd:pl-8 lg:[&:nth-child(3n+1)]:pl-0 lg:[&:nth-child(3n)]:pr-0 ${ULTIMA_CAPACIDADE}`}
+                >
                   <I weight="duotone" className="size-7 text-campo-2" />
                   <h3 className="mt-4 text-[17px] leading-snug font-semibold">{c.titulo}</h3>
                   <p className="mt-2 flex-1 text-[15px] leading-relaxed text-palha">{c.frase}</p>
@@ -444,10 +461,13 @@ export default async function Landing({ searchParams }: { searchParams: Busca })
           </Titulo>
           <dl className="mt-12 grid grid-cols-2 gap-y-10 border-t border-border pt-10 lg:grid-cols-4">
             {numeros.map((n) => (
-              <div key={n.valor} className="pr-4">
+              <div key={n.valor} className="@container pr-4">
                 <dt className="sr-only">{n.rotulo}</dt>
                 <dd className="m-0">
-                  <span className="block font-display text-[48px] leading-[0.85] text-tinta tabular-nums sm:text-[64px]">
+                  <span
+                    className="block font-display leading-[0.85] whitespace-nowrap text-tinta tabular-nums [--tam:48px] [--un:15px] sm:[--tam:64px] sm:[--un:17px]"
+                    style={{ fontSize: `min(var(--tam), calc((100cqi - ${n.unidade ? "var(--un)" : "0px"}) / ${emDoValor(n.valor).toFixed(2)}))` }}
+                  >
                     {n.valor}
                     {n.unidade ? <span className="ml-1 font-sans text-[22px] font-medium text-palha sm:text-[26px]">{n.unidade}</span> : null}
                   </span>

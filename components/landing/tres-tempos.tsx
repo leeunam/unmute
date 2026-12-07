@@ -237,7 +237,7 @@ function TelaDecisao({ p }: { p: number }) {
         <div className="flex items-center gap-3 rounded-2xl bg-status-success-bg px-5 py-3.5 text-status-success-ink">
           <SealCheck weight="fill" className="size-7 shrink-0" />
           <p className="text-[16px] font-semibold">
-            Fechada com o A · Distribuidora Boa Vista · <span className="tabular-nums">R$ 14.200</span>
+            Fechada com o A · Distribuidora Boa Vista · <span className="whitespace-nowrap tabular-nums">R$ 14.200</span>
           </p>
         </div>
       </Surge>
@@ -290,7 +290,7 @@ const PASSO_NA_TELA = (n: number, j: number) => (n === 1 ? 0 : -25 + (j * 65) / 
 function Indicador({ tempo, passo, onIr }: { tempo: number; passo: number; onIr: (t: number) => void }) {
   return (
     <nav aria-label="Os três tempos" className="historia-indicador">
-      <ol className="grid grid-cols-3">
+      <ol>
         {TEMPOS.map((t, i) => (
           <li key={t.curto}>
             <button
