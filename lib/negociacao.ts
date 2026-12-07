@@ -256,8 +256,16 @@ Regras que nunca quebram:
 
 // ---------- tools (validadas com zod; quem decide é o código) ----------
 
-const HESITA = /\b(talvez|acho|mais ou menos|se der|se tudo der|vou ver|provavelmente|pode ser que|l[aá] pra|por volta|n[aã]o sei)\b/i;
-const FIRME = /\b(garanto|garantido|com certeza|certeza|pode contar|sem falta|fechado o dia)\b/i;
+// Palavras inteiras na fala crua, com acento. O \b do JS só conhece [A-Za-z0-9_]: em /\bnão dá\b/ o "á" do fim
+// não é letra para ele, e "não dá" nunca casava; "é o melhor" também não. Aqui a borda é "nem letra nem número"
+// em qualquer alfabeto (flag u). Com `fim: false`, só a borda do começo (prefixos como "estipul").
+// Texto já sem acento (semAcento) pode seguir com \b.
+function palavras(re: RegExp, { fim = true } = {}) {
+  return new RegExp(`(?<![\\p{L}\\p{N}_])(?:${re.source})${fim ? "(?![\\p{L}\\p{N}_])" : ""}`, `${re.flags}u`);
+}
+
+const HESITA = palavras(/talvez|acho|mais ou menos|se der|se tudo der|vou ver|provavelmente|pode ser que|l[aá] pra|por volta|n[aã]o sei/i);
+const FIRME = palavras(/garanto|garantido|com certeza|certeza|pode contar|sem falta|fechado o dia/i);
 
 export const registrarOfertaSchema = z.object({
   preco_unitario: z.number().optional().describe("Preço por unidade em reais, como o fornecedor disse (seis e dez → 6.10)"),
@@ -274,7 +282,7 @@ export const registrarOfertaSchema = z.object({
 });
 
 const FRETE_DELE = /\b(minha conta|conta (do|dele|da) (fornecedor|distribuidora)|conta dele|gratis|gratuito|incluso|incluido|cif|sem custo|nossa conta)\b/;
-const RECUSOU_BAIXAR = /\b(n[aã]o d[aá]|n[aã]o baixa|n[aã]o tem como|mais que isso n[aã]o|[eé] o (meu )?melhor|t[aá] apertado|n[aã]o consigo|esse [eé] o pre[cç]o)\b/i;
+const RECUSOU_BAIXAR = palavras(/n[aã]o d[aá]|n[aã]o baixa|n[aã]o tem como|mais que isso n[aã]o|[eé] o (meu )?melhor|t[aá] apertado|n[aã]o consigo|esse [eé] o pre[cç]o/i);
 
 // Táticas de melhora, uma por vez, faladas pelo código (CLAUDE.md, seção 8: volume, à vista, frete).
 const TATICAS: ((l: Ligacao) => string)[] = [
@@ -474,7 +482,7 @@ export const indisponivelSchema = z.object({
   retornar_em: z.string().optional().describe("Quando ele disse para ligar de novo, se disse"),
 });
 
-const NAO_ATENDE = /\b(sem estoque|t[oô] sem|n[aã]o tenho|n[aã]o tem|acabou|em falta|n[aã]o vendo|n[aã]o quero|n[aã]o vou|n[aã]o posso|n[aã]o atendo|n[aã]o trabalho|desliga|para de ligar|me deixa|n[aã]o me liga)\b/i;
+const NAO_ATENDE = palavras(/sem estoque|t[oô] sem|n[aã]o tenho|n[aã]o tem|acabou|em falta|n[aã]o vendo|n[aã]o quero|n[aã]o vou|n[aã]o posso|n[aã]o atendo|n[aã]o trabalho|desliga|para de ligar|me deixa|n[aã]o me liga/i);
 
 export function marcarIndisponivel(l: Ligacao, e: z.infer<typeof indisponivelSchema>) {
   // Quem tem o produto e já deu preço não está indisponível só porque quer desligar logo.
@@ -516,8 +524,8 @@ export function finalizar(l: Ligacao, resultado: string) {
 
 // ---------- filtro do que vai para a voz ----------
 
-const FECHA_NEGOCIO = /\b(fechad[oa]|fechamos|fecho com|fechar (o neg[oó]cio|aqui|com o senhor|a compra)|pode mandar|pode entregar|neg[oó]cio feito|t[aá] combinado|combinado ent[aã]o|aceito)\b/i;
-const DESPEDIDA = /\b(vou confirmar|retorno|te ligo|ligo de volta|at[eé] mais|tchau|at[eé] logo|obrigad[oa] pela|passar pro produtor|passo pro produtor|bom trabalho)\b/i;
+const FECHA_NEGOCIO = palavras(/fechad[oa]|fechamos|fecho com|fechar (o neg[oó]cio|aqui|com o senhor|a compra)|pode mandar|pode entregar|neg[oó]cio feito|t[aá] combinado|combinado ent[aã]o|aceito/i);
+const DESPEDIDA = palavras(/vou confirmar|retorno|te ligo|ligo de volta|at[eé] mais|tchau|at[eé] logo|obrigad[oa] pela|passar pro produtor|passo pro produtor|bom trabalho/i);
 
 function formasDoValor(n: number): string[] {
   const inteiro = Math.floor(n);
@@ -549,11 +557,13 @@ export type Veredito = { ok: true } | { ok: false; motivo: "lixo" | "teto" | "li
 // - quando o fornecedor pergunta o máximo, quem responde é o código, sem LLM (respostaLimite);
 // - o filtro corta qualquer frase do modelo que fale de limite, teto, orçamento ou valor máximo.
 
-const QUANTO_ELE = /\b(at[eé] quanto|quanto (ele|o produtor|o patr[aã]o|o cliente|voc[eê]s?|o senhor) (paga|pagaria|pode|tem|quer|vai|topa|t[aá]))/;
-const PALAVRA_LIMITE = /\b(m[aá]ximo|or[cç]amento|teto|limite|pra gastar)\b/;
-const TEM_PERGUNTA = /\?|\b(qual|quanto|tem|fala|diz|passa)\b/;
+const QUANTO_ELE = palavras(/at[eé] quanto|quanto (ele|o produtor|o patr[aã]o|o cliente|voc[eê]s?|o senhor) (paga|pagaria|pode|tem|quer|vai|topa|t[aá])/, { fim: false });
+const PALAVRA_LIMITE = palavras(/m[aá]ximo|or[cç]amento|teto|limite|pra gastar/);
+const PALAVRA_DE_PERGUNTA = palavras(/qual|quanto|tem|fala|diz|passa/);
+const TEM_PERGUNTA = { test: (s: string) => s.includes("?") || PALAVRA_DE_PERGUNTA.test(s) };
 // Se a fala já traz dado da oferta ("faço a sete e trinta, é o máximo"), o modelo precisa registrar: não é só a pergunta.
-const DADO_DE_OFERTA = /\d|\b(reais|real|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|amanh[aã]|pix|boleto|frete|fa[cç]o|sai a|sai por|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez)\b/;
+const PALAVRA_DE_OFERTA = palavras(/reais|real|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|amanh[aã]|pix|boleto|frete|fa[cç]o|sai a|sai por|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez/);
+const DADO_DE_OFERTA = { test: (s: string) => /\d/.test(s) || PALAVRA_DE_OFERTA.test(s) };
 
 /** O fornecedor só perguntou quanto o produtor pode pagar. */
 export function perguntouLimite(fala: string) {
@@ -568,7 +578,7 @@ export function respostaLimite(l: Ligacao) {
   return `Isso eu não tenho aqui. Eu levo a proposta do senhor pra ele.${falta ? ` ${falta}` : ""}`;
 }
 
-const FALA_DO_LIMITE = /\b(limite|teto|or[cç]amento|estipul|valor m[aá]ximo|pre[cç]o m[aá]ximo|m[aá]ximo que ele|quanto ele (paga|pode|tem)|pode cobrar|cobra[r]? o que|qualquer (pre[cç]o|valor))/i;
+const FALA_DO_LIMITE = palavras(/limite|teto|or[cç]amento|estipul|valor m[aá]ximo|pre[cç]o m[aá]ximo|m[aá]ximo que ele|quanto ele (paga|pode|tem)|pode cobrar|cobra[r]? o que|qualquer (pre[cç]o|valor)/i, { fim: false });
 
 // O Gemini às vezes degenera ("ốngốngống…"). Só passa texto com o alfabeto do português e sem repetição.
 const FORA_DO_PT = /[^a-zA-ZáàâãéêíóôõúüçÁÀÂÃÉÊÍÓÔÕÚÜÇ0-9\s.,!?;:…'"()%$ºª/-]/;

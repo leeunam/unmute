@@ -436,3 +436,523 @@
     }
   }
 }
+
+/*
+ * Landing, "Como funciona": a história contada pela rolagem (components/landing/tres-tempos.tsx).
+ * Por padrão (celular, telas baixas, movimento reduzido) os tempos ficam um embaixo do outro, com o indicador
+ * preso no topo. Em telas largas e altas, sem movimento reduzido, vira o "teatro": um quadro preso enquanto o
+ * trilho rola. Tudo que se mexe aqui é transform e opacidade.
+ */
+@layer components {
+  .historia-trilho {
+    position: relative;
+    view-timeline: --historia block;
+  }
+  /* Marcadores invisíveis que o IntersectionObserver vigia: os do quadro preso e os de cada tela empilhada. */
+  .historia-marca-quadro,
+  .historia-marca-celular {
+    position: absolute;
+    left: 0;
+    width: 1px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .historia-marca-quadro {
+    display: none;
+  }
+  .historia-titulo {
+    margin-bottom: 32px;
+  }
+
+  /* O indicador 1·2·3: no celular, uma pílula presa no topo. */
+  .historia-indicador {
+    position: sticky;
+    top: 12px;
+    z-index: 10;
+    margin-bottom: 8px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.97);
+    padding: 5px;
+    box-shadow: var(--shadow-pop);
+  }
+  .historia-indicador ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .historia-indicador-botao {
+    display: flex;
+    width: 100%;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    padding: 0 6px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--color-palha);
+    cursor: pointer;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .historia-indicador-botao:hover {
+      color: var(--color-tinta);
+    }
+  }
+  .historia-indicador-botao[aria-current="step"] {
+    color: var(--color-tinta);
+    font-weight: 600;
+  }
+  .historia-indicador-numero {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--color-nevoa);
+    box-shadow: inset 0 0 0 1px var(--border);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    transition:
+      background-color var(--dur-ui) var(--ease-micro),
+      color var(--dur-ui) var(--ease-micro);
+  }
+  /* Telas muito estreitas (320 px): só o tempo atual mostra o nome; os outros ficam com o número. O nome
+     continua lá para leitor de tela. */
+  @media (max-width: 359px) {
+    .historia-indicador ol {
+      display: flex;
+    }
+    .historia-indicador li {
+      flex: 0 0 44px;
+    }
+    .historia-indicador li:has([aria-current="step"]) {
+      flex: 1 1 auto;
+    }
+    .historia-indicador-botao:not([aria-current="step"]) > .historia-indicador-rotulo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  [aria-current="step"] > .historia-indicador-numero {
+    background: var(--color-campo-2);
+    color: #fff;
+    box-shadow: none;
+  }
+  .historia-linha {
+    position: absolute;
+    right: 22px;
+    bottom: 1px;
+    left: 22px;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 2px;
+  }
+  .historia-linha-cheia {
+    height: 100%;
+    background: var(--color-campo-2);
+    transform-origin: left;
+    transition: transform 360ms var(--ease-ui);
+  }
+  /* Onde o navegador liga animação à rolagem, a linha anda junto com o dedo, fora da thread principal. */
+  @supports (animation-timeline: view()) {
+    .historia-linha-cheia {
+      transition: none;
+      animation: historia-linha linear both;
+      animation-timeline: --historia;
+      animation-range: contain 0% contain 100%;
+    }
+  }
+  @keyframes historia-linha {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .historia-fundo {
+    display: none;
+  }
+  .historia-tempos {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .historia-tempo {
+    padding-block: 48px;
+  }
+  .historia-tempo + .historia-tempo {
+    border-top: 1px solid var(--border);
+  }
+  .historia-texto-numero {
+    display: block;
+    margin-bottom: 14px;
+  }
+  .historia-palco {
+    position: relative;
+    margin-top: 28px;
+    border-radius: 28px;
+    background: var(--color-nevoa);
+    padding: 16px;
+  }
+
+  /* Uma fala ou um aviso que chega no seu passo: o lugar já está guardado, só aparece. */
+  .historia-surge {
+    transition:
+      opacity 320ms var(--ease-ui),
+      transform 320ms var(--ease-ui);
+  }
+  .historia-surge[data-on="false"] {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  .historia-rola {
+    transition: transform 480ms var(--ease-ui);
+  }
+
+  /* Os componentes do app animam sombra e altura; aqui, só transform e opacidade. */
+  .historia-trilho .anel-chamada,
+  .historia-trilho .anel-vivo {
+    animation: none;
+  }
+  .historia-trilho .onda > i {
+    height: 18px;
+    transform: scaleY(0.25);
+  }
+  .historia-trilho .onda[data-ativa="true"] > i {
+    animation-name: historia-onda;
+  }
+  @keyframes historia-onda {
+    0%,
+    100% {
+      transform: scaleY(0.28);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+
+  /* Telas largas sem o teatro (baixas, ou com movimento reduzido): texto e tela lado a lado em cada tempo. */
+  @media (min-width: 1200px) {
+    .historia-indicador {
+      max-width: 520px;
+    }
+    .historia-tempo {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: 64px;
+      padding-block: 64px;
+    }
+    .historia-palco {
+      margin-top: 0;
+      padding: 24px;
+    }
+  }
+
+  /* O teatro: o quadro preso, o título e o indicador fixos, o texto e a tela trocando a cada tempo. */
+  @media (min-width: 1200px) and (min-height: 760px) and (prefers-reduced-motion: no-preference) {
+    .historia-trilho {
+      height: calc(100svh + var(--trilho));
+    }
+    .historia-marca-quadro {
+      display: block;
+    }
+    .historia-marca-celular {
+      display: none;
+    }
+    .historia-quadro {
+      position: sticky;
+      top: 0;
+      display: grid;
+      height: 100svh;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      grid-template-rows: auto auto 1fr;
+      grid-template-areas:
+        "titulo palco"
+        "indicador palco"
+        "texto palco";
+      column-gap: 64px;
+      padding-block: max(40px, 7svh);
+    }
+    .historia-titulo {
+      grid-area: titulo;
+      margin: 0;
+    }
+    .historia-indicador {
+      grid-area: indicador;
+      position: relative;
+      top: auto;
+      margin: 36px 0 0;
+      border-radius: 0;
+      background: none;
+      padding: 0 0 14px;
+      box-shadow: none;
+    }
+    .historia-indicador-botao {
+      justify-content: flex-start;
+      padding: 0;
+      font-size: 15px;
+    }
+    .historia-linha {
+      right: 0;
+      left: 0;
+      bottom: 0;
+      background: var(--border);
+    }
+    .historia-tempos,
+    .historia-tempo {
+      display: contents;
+    }
+    .historia-texto {
+      grid-area: texto;
+      align-self: start;
+      margin-top: 36px;
+    }
+    .historia-texto-numero {
+      display: none;
+    }
+    .historia-fundo {
+      display: block;
+      grid-area: palco;
+      border-radius: 32px;
+      background: var(--color-nevoa);
+    }
+    .historia-palco {
+      grid-area: palco;
+      align-self: center;
+      margin: 0;
+      background: none;
+      padding: 32px;
+    }
+
+    /* Troca de tempo: o que sai vai rápido e todo junto; o que entra vem do lado da rolagem, o texto antes da tela. */
+    .historia-texto,
+    .historia-palco {
+      transition:
+        opacity 420ms var(--ease-ui) 100ms,
+        transform 520ms var(--ease-ui) 100ms;
+    }
+    .historia-tempo[data-lado="agora"] > .historia-palco {
+      transition-delay: 160ms;
+    }
+    .historia-tempo:not([data-lado="agora"]) > .historia-texto,
+    .historia-tempo:not([data-lado="agora"]) > .historia-palco {
+      opacity: 0;
+      pointer-events: none;
+      transition:
+        opacity 180ms var(--ease-micro),
+        transform 180ms var(--ease-micro);
+    }
+    .historia-tempo[data-lado="depois"] > .historia-texto,
+    .historia-tempo[data-lado="depois"] > .historia-palco {
+      transform: translateY(16px);
+    }
+    .historia-tempo[data-lado="antes"] > .historia-texto,
+    .historia-tempo[data-lado="antes"] > .historia-palco {
+      transform: translateY(-16px);
+    }
+    /* O que não está na tela não gasta quadro: o celular que tocaria escondido fica parado. */
+    .historia-tempo:not([data-lado="agora"]) .historia-palco * {
+      animation-play-state: paused;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .historia-surge,
+    .historia-rola,
+    .historia-linha-cheia {
+      transition: none;
+    }
+  }
+}
+
+/*
+ * Landing, "Outros caminhos": os cartões com a prévia viva (components/landing/caminhos.tsx).
+ * A prévia se monta uma vez ao entrar na tela (data-estado="vai") e reage ao mouse. Só transform e opacidade.
+ * As entradas usam fill-mode backwards: depois de acabar, o elemento volta ao estilo normal e o hover funciona.
+ */
+@layer components {
+  .caminho {
+    --caminho-atraso: 0ms;
+  }
+  /* Lado a lado (a partir de 1024 px), os três entram juntos na tela: uma onda curta da esquerda para a direita. */
+  @media (min-width: 1024px) {
+    .caminho:nth-child(2) {
+      --caminho-atraso: 90ms;
+    }
+    .caminho:nth-child(3) {
+      --caminho-atraso: 160ms;
+    }
+  }
+  .caminho-palco {
+    display: grid;
+    height: 276px;
+    place-items: center;
+    overflow: hidden;
+    padding: 18px 18px 0;
+  }
+  .caminho-previa-painel {
+    width: 100%;
+    max-width: 340px;
+    align-self: start;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .caminho-celular {
+    align-self: start;
+  }
+  /* O cartão inteiro é o primeiro link; o anel de foco vai no cartão. */
+  .caminho-link-principal::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .caminho:has(.caminho-link:focus-visible) {
+    outline: 2px solid var(--color-campo-2);
+    outline-offset: 3px;
+  }
+  .caminho-seta {
+    transition: transform var(--dur-ui) var(--ease-ui);
+  }
+  .caminho-lider {
+    transition: transform 240ms var(--ease-ui);
+  }
+  .caminho-toca,
+  .caminho-toca-mouse {
+    transform-origin: 50% 85%;
+  }
+
+  /* O celular: o anel do botão do app anima sombra; aqui fica parado. As ondas (transform) só tocam na tela. */
+  .caminho .anel-chamada {
+    animation: none;
+  }
+  .caminho[data-visivel="false"] .onda-chamada {
+    animation-play-state: paused;
+  }
+
+  /* A cooperativa: pronta, mostra "Fechada"; antes de montar, "Esperando o seu fecha". */
+  .caminho-antes {
+    opacity: 0;
+  }
+  .caminho[data-estado="espera"] .caminho-antes {
+    opacity: 1;
+  }
+  .caminho[data-estado="espera"] .caminho-depois {
+    opacity: 0;
+  }
+
+  /* Ainda fora da tela: o lugar está guardado, as peças escondidas. */
+  .caminho[data-estado="espera"] :is(.caminho-lider, .caminho-apoio, .caminho-celular) {
+    opacity: 0;
+  }
+  .caminho[data-estado="espera"][data-caminho="produtor"] .caminho-marca {
+    opacity: 0;
+  }
+
+  /* Entrou na tela: o protagonista sobe, o apoio vem logo atrás, e a comparação chega depois das duas propostas. */
+  .caminho[data-estado="vai"] .caminho-lider,
+  .caminho[data-estado="vai"] .caminho-celular {
+    animation: caminho-sobe 560ms var(--ease-ui) backwards;
+    animation-delay: var(--caminho-atraso);
+    --caminho-de: 14px;
+  }
+  .caminho[data-estado="vai"] .caminho-apoio {
+    animation: caminho-sobe 520ms var(--ease-ui) backwards;
+    animation-delay: calc(var(--caminho-atraso) + 90ms);
+    --caminho-de: 10px;
+  }
+  .caminho[data-estado="vai"][data-caminho="produtor"] .caminho-marca {
+    animation: caminho-marca 300ms var(--ease-ui) backwards;
+    animation-delay: calc(var(--caminho-atraso) + 420ms);
+  }
+  /* A decisão chega: "Esperando o seu fecha" sai enquanto "Fechada" entra, no mesmo lugar. */
+  .caminho[data-estado="vai"] .caminho-antes {
+    animation: caminho-sai 220ms var(--ease-micro) both;
+    animation-delay: calc(var(--caminho-atraso) + 900ms);
+  }
+  .caminho[data-estado="vai"] .caminho-depois {
+    animation: caminho-marca 300ms var(--ease-ui) backwards;
+    animation-delay: calc(var(--caminho-atraso) + 940ms);
+  }
+  /* O celular, depois de subir, balança duas vezes: está tocando. */
+  .caminho[data-estado="vai"] .caminho-toca {
+    animation: caminho-toca 620ms var(--ease-micro);
+    animation-delay: calc(var(--caminho-atraso) + 480ms);
+  }
+
+  @keyframes caminho-sobe {
+    from {
+      opacity: 0;
+      transform: translateY(var(--caminho-de));
+    }
+  }
+  @keyframes caminho-marca {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+  @keyframes caminho-sai {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes caminho-toca {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    12% {
+      transform: rotate(-4deg);
+    }
+    28% {
+      transform: rotate(4deg);
+    }
+    44% {
+      transform: rotate(-3deg);
+    }
+    60% {
+      transform: rotate(2deg);
+    }
+    76% {
+      transform: rotate(-1deg);
+    }
+  }
+
+  /* Mouse em cima: a proposta recomendada e o cooperado sobem um pouco, o celular balança de novo, a seta anda. */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .caminho:hover .caminho-seta {
+      transform: translateX(3px);
+    }
+    .caminho:hover .caminho-link-principal {
+      text-decoration: underline;
+    }
+    .caminho:hover .caminho-lider {
+      transform: translateY(-3px);
+    }
+    .caminho:hover .caminho-toca-mouse {
+      animation: caminho-toca 620ms var(--ease-micro);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .caminho-seta,
+    .caminho-lider {
+      transition: none;
+    }
+  }
+}
