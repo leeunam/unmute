@@ -112,6 +112,11 @@ demonstração fixo ("Fazenda Ipê", da "Cooperativa Horizonte", `org.demo = 2`,
 - **"Fecha" por voz ou Aprovar no painel** → os dois passam por `fecharPedidoVoz()`: só com a compra esperando decisão
   e uma proposta completa que a comparação não descartou. A voz lê o mesmo pedido, então vê o fechamento do painel.
 
+**Falha de gravação** (disco cheio, banco travado) não derruba a conversa: `semQuebrar()` registra
+`[compra] falha ao gravar no SQLite (...)` no log e segue. A ligação continua em memória e a tela de voz mostra a
+oferta; a proposta grava na próxima consulta. A mudança de estado grava antes de mexer na memória: se falhar, B ainda
+não toca e a próxima consulta tenta de novo. Começar as ligações e o "fecha" respondem com uma fala de problema técnico.
+
 Em memória fica só a ligação em andamento (conversa, táticas), que não sobrevive a um restart de qualquer jeito: o
 agente da Agora cai junto. Depois de um restart, a compra que esperava o "fecha" há menos de 30 minutos é retomada
 (a volta ao produtor só precisa da comparação e da frase, que estão no banco). As outras compras por voz abertas não têm

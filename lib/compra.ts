@@ -74,7 +74,23 @@ type Sessao = { pedido?: number; antes: Marco[]; gravado: Record<string, string>
 const g = globalThis as unknown as { __compra?: Sessao };
 const nova = (pedido?: number): Sessao => ({ pedido, antes: [{ estado: "CRIADA", em: Date.now() }], gravado: {} });
 // Primeira consulta depois de um restart: retoma a compra que esperava o "fecha" há pouco, se houver.
-const sessao = () => (g.__compra ??= nova(retomarPedidoVoz()));
+const sessao = () => (g.__compra ??= nova(semQuebrar("retomar a compra", retomarPedidoVoz)));
+
+/**
+ * O disco da VPS pode encher (SQLITE_FULL) ou o banco pode estar travado: uma gravação que falha vira log, e a
+ * conversa segue. Quem chama faz a gravação ANTES de mudar a memória, para a próxima tentativa refazer o passo
+ * sem estragar uma ligação em andamento.
+ */
+export function semQuebrar<T>(onde: string, f: () => T): T | undefined {
+  try {
+    return f();
+  } catch (e) {
+    falhaAoGravar(onde, e);
+    return undefined;
+  }
+}
+const falhaAoGravar = (onde: string, e: unknown) =>
+  console.error(`[compra] falha ao gravar no SQLite (${onde}): ${e instanceof Error ? e.message : String(e)}`);
 
 const idDoNome = (nome: string) => FORNECEDORES.find((f) => f.nome === nome)?.id ?? nome;
 const reais = (c: number | null) => (c === null ? undefined : c / 100);
@@ -113,7 +129,7 @@ export function compra(): Compra {
 /** Sessão de voz nova: as compras anteriores ficam no painel (canceladas, se ficaram no meio). */
 export function resetarCompra() {
   sessao();
-  interromperPedidosVoz();
+  semQuebrar("interromper as compras anteriores", () => interromperPedidosVoz());
   g.__compra = nova();
   resetarLigacoes();
 }
@@ -138,7 +154,8 @@ export function pedidoDaTarefa() {
   const t = estadoTarefa();
   if (!t.completa) return undefined;
   const x = t.tarefa;
-  return abrirOuCorrigir({ produto: x.produto!, quantidade: x.quantidade!, unidade: x.unidade!, prazo: x.prazo_entrega!, teto: x.teto_total! });
+  // Falhou: a conversa segue, e iniciarLigacoes() tenta de novo antes de ligar.
+  return semQuebrar("pedido da tarefa", () => abrirOuCorrigir({ produto: x.produto!, quantidade: x.quantidade!, unidade: x.unidade!, prazo: x.prazo_entrega!, teto: x.teto_total! }));
 }
 
 /** O que o painel mostra de cada ligação: a oferta até aqui, com a marca de dentro ou acima do teto. */
@@ -167,8 +184,11 @@ export function gravarLigacoes() {
     const p = proposta(l);
     const json = JSON.stringify(p);
     if (s.gravado[f.id] === json) continue;
-    gravarPropostaVoz(s.pedido, f.nome, p);
-    s.gravado[f.id] = json;
+    // Se falhar, não marca como gravada: a próxima consulta tenta de novo, e a ligação segue em memória.
+    semQuebrar(`proposta de ${f.id}`, () => {
+      gravarPropostaVoz(s.pedido!, f.nome, p);
+      s.gravado[f.id] = json;
+    });
   }
 }
 
@@ -256,17 +276,28 @@ export function iniciarLigacoes() {
   if (c.estado !== "CRIADA") return { ok: false, erro: `A compra já está em ${c.estado}.` };
   pedidoDaTarefa();
   const l = novaLigacao(FORNECEDORES[0].id, "tocando");
-  // Pelo botão de reserva, sem tarefa completa, a ligação usa o pedido de exemplo: ele também vira cotação.
-  const p = l.pedido;
-  if (sessao().pedido === undefined)
-    abrirOuCorrigir({ produto: p.produto, quantidade: p.quantidade, unidade: p.unidade, prazo: p.prazo_entrega, teto: l.privado.teto_total });
-  mudar(ligandoPara(FORNECEDORES[0].id));
+  try {
+    // Pelo botão de reserva, sem tarefa completa, a ligação usa o pedido de exemplo: ele também vira cotação.
+    const p = l.pedido;
+    if (sessao().pedido === undefined)
+      abrirOuCorrigir({ produto: p.produto, quantidade: p.quantidade, unidade: p.unidade, prazo: p.prazo_entrega, teto: l.privado.teto_total });
+    mudar(ligandoPara(FORNECEDORES[0].id));
+  } catch (e) {
+    // Sem o estado gravado, a compra não anda: A não toca, e o produtor pode pedir de novo.
+    resetarLigacoes();
+    falhaAoGravar("começar as ligações", e);
+    return { ok: false, falha: true, erro: "Não consegui gravar a compra." };
+  }
   gravarLigacoes();
   return { ok: true };
 }
 
 /** Anda a máquina quando a ligação da vez termina. Idempotente. */
 export function avancar() {
+  // Roda no fim de cada turno do negociador e a cada consulta das telas: nunca derruba a ligação nem a tela.
+  semQuebrar("andar a compra", andar);
+}
+function andar() {
   const c = compra();
   const i = FORNECEDORES.findIndex((f) => c.estado === ligandoPara(f.id));
   if (i < 0) return;
@@ -275,8 +306,9 @@ export function avancar() {
   if (!terminou(ligacao(FORNECEDORES[i].id))) return;
   const proximo = FORNECEDORES[i + 1];
   if (proximo) {
-    novaLigacao(proximo.id, "tocando");
+    // Grava primeiro: se falhar, B ainda não toca e a próxima consulta tenta de novo.
     mudar(ligandoPara(proximo.id));
+    novaLigacao(proximo.id, "tocando");
     gravarLigacoes();
     return;
   }
@@ -297,7 +329,7 @@ export function avancar() {
 /** O produtor atendeu a ligação de volta: o agente fala a recomendação. */
 export function produtorAtendeu() {
   const c = compra();
-  if (c.estado === "OFERTAS_COLETADAS") mudar("AGUARDANDO_APROVACAO");
+  if (c.estado === "OFERTAS_COLETADAS") semQuebrar("produtor atendeu", () => mudar("AGUARDANDO_APROVACAO"));
   return c.frase;
 }
 
@@ -319,10 +351,18 @@ export function aprovarOferta(ofertaId: string) {
     };
   }
   const linha = pedidoVoz(c.pedido!)?.ofertas.find((o) => o.nome === a.nome);
-  const r = linha ? fecharPedidoVoz(c.pedido!, linha.id) : { ok: false, erro: "Proposta não gravada." };
-  if (!r.ok) return { ok: false, erro: r.erro, fala: c.frase };
+  const r = linha
+    ? (semQuebrar("fechar a compra", () => fecharPedidoVoz(c.pedido!, linha.id)) ?? FALHA_AO_REGISTRAR)
+    : { ok: false, erro: "Proposta não gravada." };
+  if (!r.ok) return { ok: false, erro: r.erro, fala: r === FALHA_AO_REGISTRAR ? FALHA_AO_REGISTRAR.fala : c.frase };
   return { ok: true, fala: `Pronto, compra fechada com o ${letra(id)}, ${a.nome}, por ${valor(a.total!)}. Obrigado!` };
 }
+
+const FALHA_AO_REGISTRAR = {
+  ok: false,
+  erro: "Falha ao gravar no banco.",
+  fala: "Tive um problema pra registrar agora, não fechei ainda. Pode falar de novo, por favor?",
+};
 
 // "fecha com o B", "o bê", "fornecedor A": o fornecedor que o produtor disse vale mais que o do modelo.
 const NOMEADO = /(?:^|\s)(?:com|o|do|no|pro|fornecedor)\s+(?:o\s+)?(a|á|b|bê)(?=[\s.,!?]|$)/i;
@@ -334,7 +374,8 @@ export function fornecedorNomeado(fala: string): string | undefined {
 export function cancelarTarefa() {
   const c = compra();
   if (c.estado === "FECHADA" || c.estado === "CANCELADA") return { ok: false, erro: `A compra já está ${c.estado}.` };
-  mudar("CANCELADA");
+  if (semQuebrar("cancelar", () => (mudar("CANCELADA"), true)) === undefined)
+    return { ok: false, erro: "Falha ao gravar no banco.", fala: "Tive um problema pra registrar o cancelamento. Pode repetir?" };
   return { ok: true, fala: "Tudo bem, cancelei a compra. Não fechei com ninguém." };
 }
 

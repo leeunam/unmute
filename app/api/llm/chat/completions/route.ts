@@ -34,7 +34,7 @@ const criarTarefa = tool({
   // Tarefa completa (ou corrigida depois de completa): vira a cotação do painel na hora.
   execute: async (entrada) => {
     const r = aplicarCriarTarefa(entrada);
-    if (r.ok) pedidoDaTarefa();
+    if (r.ok) pedidoDaTarefa(); // não lança: se o banco falhar, registra no log e a conversa segue
     return r;
   },
 });
@@ -45,9 +45,10 @@ const ligarFornecedores = tool({
   inputSchema: z.object({}),
   execute: async () => {
     const r = iniciarLigacoes();
-    return r.ok
-      ? { ok: true, fala: "Beleza! Vou ligar pros fornecedores e já volto com a melhor proposta." }
-      : { ok: false, fala: "Já estou cuidando das ligações. Assim que tiver as propostas eu volto." };
+    if (r.ok) return { ok: true, fala: "Beleza! Vou ligar pros fornecedores e já volto com a melhor proposta." };
+    // Falha ao gravar a compra (ex.: disco cheio): nada tocou; o produtor pode pedir de novo.
+    if ("falha" in r) return { ok: false, fala: "Tive um problema técnico pra começar as ligações. Pode pedir de novo?" };
+    return { ok: false, fala: "Já estou cuidando das ligações. Assim que tiver as propostas eu volto." };
   },
 });
 

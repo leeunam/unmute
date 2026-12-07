@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { aprovarOferta, avancar, compra, iniciarLigacoes, pedidoDaTarefa, produtorAtendeu, resetarCompra } from "../lib/compra";
+import { aprovarOferta, avancar, compra, iniciarLigacoes, pedidoDaTarefa, produtorAtendeu, resetarCompra, visaoCompra } from "../lib/compra";
 import { finalizar, ligacao, registrarOferta, type Ligacao } from "../lib/negociacao";
 import { aplicarCriarTarefa, resetar } from "../lib/tarefa";
 import { handle } from "../portal/api.mjs";
@@ -184,6 +184,69 @@ test("aprovar pelo painel fecha a mesma compra da voz, com a mesma regra", async
   const cooperado = (await coop()).corpo.cooperados.find((c: { ultimo?: { origem: string } }) => c.ultimo?.origem === "voz");
   assert.equal(cooperado.ultimo.estado, "FECHADA");
   assert.equal(cooperado.ultimo.teto, undefined, "o teto fica com o produtor");
+});
+
+// Disco cheio na VPS: o SQLite recusa escrita. Aqui, o banco vira só leitura (PRAGMA query_only).
+const discoCheio = (cheio: boolean) => db().exec(`PRAGMA query_only = ${cheio ? "ON" : "OFF"}`);
+
+test("disco cheio durante a ligação: a ligação segue, o log registra, a tela não quebra e grava quando voltar", (t) => {
+  hoje(t);
+  const erros = t.mock.method(console, "error", () => {});
+  const id = pedirPorVoz();
+  iniciarLigacoes();
+  const a = ligacao("a")!;
+  a.status = "em_andamento";
+
+  discoCheio(true);
+  try {
+    disse(a, "Faço a sete e dez o litro, entrego na quarta, pode contar. Frete por minha conta, pix à vista.");
+    const r = registrarOferta(a, { preco_unitario: 7.1, prazo_entrega: "quarta", frete: "por minha conta", frete_valor: 0, pagamento: "pix à vista" });
+    assert.equal(r.ok, true, "o negociador segue falando");
+    assert.doesNotThrow(() => avancar());
+    assert.equal(visaoCompra().ligacoes[0].oferta.total_com_frete, 14200, "a tela de voz mostra a oferta da memória");
+    assert.equal(ofertas(id)[0].unitario, null, "não gravou");
+    finalizar(a, "oferta coletada");
+    avancar();
+    assert.equal(ligacao("b"), undefined, "B só toca quando a mudança de estado gravar");
+    assert.equal(compra().estado, "LIGANDO_A");
+    assert.ok(erros.mock.calls.some((c) => String(c.arguments[0]).includes("falha ao gravar no SQLite")));
+  } finally {
+    discoCheio(false);
+  }
+  avancar(); // próxima consulta das telas
+  assert.equal(ofertas(id)[0].total, 1_420_000, "a proposta de A grava quando o disco volta");
+  assert.equal(compra().estado, "LIGANDO_B");
+  assert.equal(ligacao("b")!.status, "tocando");
+});
+
+test("disco cheio fora da ligação: pedido, começar a ligar e o fecha falham com fala, sem lançar", (t) => {
+  hoje(t);
+  t.mock.method(console, "error", () => {});
+  resetar();
+  resetarCompra();
+  aplicarCriarTarefa({ produto: "diesel S10", quantidade: 2000, prazo_entrega: "até quinta", teto_total: 15000 });
+  discoCheio(true);
+  try {
+    assert.equal(pedidoDaTarefa(), undefined);
+    const r = iniciarLigacoes();
+    assert.equal(r.ok, false);
+    assert.equal(ligacao("a"), undefined, "A não toca sem a compra gravada");
+  } finally {
+    discoCheio(false);
+  }
+  const id = pedidoDaTarefa()!;
+  ligarParaAeB();
+  produtorAtendeu();
+  discoCheio(true);
+  try {
+    const r = aprovarOferta("a");
+    assert.equal(r.ok, false);
+    assert.match(r.fala!, /não fechei ainda/);
+  } finally {
+    discoCheio(false);
+  }
+  assert.equal(aprovarOferta("a").ok, true, "o fecha de novo passa");
+  assert.equal(pedido(id).estado, "FECHADA");
 });
 
 test("a sala da voz é pública, mas ninguém grava nela de fora do fluxo de voz", async () => {
