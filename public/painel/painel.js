@@ -386,7 +386,7 @@ function situacao(p, o, best) {
 const ofertaRow = (p, o, best) =>
   html(
     '<div class="row">',
-    `<div class="pair"><b>${esc(o.nome)}</b><b>${money(o.total)}</b></div>`,
+    `<div class="pair valor"><b>${esc(o.nome)}</b><b class="valor">${money(o.total)}</b></div>`,
     `<small>Com frete · ${dt(o.entrega)} · ${esc(o.pagamento)}</small>`,
     `<span class="pill ${eligible(p, o) ? "" : "warn"}">${situacao(p, o, best)}</span>`,
     " ",
