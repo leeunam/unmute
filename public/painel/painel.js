@@ -220,13 +220,15 @@ const contatoRow = (c) =>
     "</div>",
   );
 function contatos() {
+  // A cooperativa guarda clientes (os produtores); o produtor guarda fornecedores. O servidor confere.
+  const prod = pTab(),
+    tipo = prod ? "fornecedor" : "cliente",
+    nome = prod ? "fornecedor" : "cliente",
+    modelo = prod ? "/painel/modelo-fornecedores.csv" : "/painel/modelo-clientes.csv";
   const cadastro = form(
     "contato",
     html(
-      '<label>Tipo<select name="tipo">',
-      '<option value="fornecedor">Fornecedor</option>',
-      '<option value="cliente">Cliente</option>',
-      "</select></label>",
+      `<input type="hidden" name="tipo" value="${tipo}">`,
       field("Nome ou razão social", "nome", 'maxlength="100"'),
       '<div class="grid">',
       city(),
@@ -234,13 +236,13 @@ function contatos() {
       "</div>",
       field("Telefone ou e-mail", "canal", 'maxlength="160"'),
     ),
-    "Salvar contato",
+    `Salvar ${nome}`,
   );
   const importacao = form(
     "importar",
     html(
-      "<p>Use até 200 linhas em UTF-8 e o modelo abaixo. Duplicatas são ignoradas.</p>",
-      '<a class="src" href="/painel/modelo.csv" download>Baixar modelo CSV</a>',
+      `<p>Use até 200 linhas em UTF-8 e o modelo abaixo, só com ${nome}s. Duplicatas são ignoradas.</p>`,
+      `<a class="src" href="${modelo}" download>Baixar modelo CSV</a>`,
       '<label>Arquivo .csv<input required type="file" name="arquivo" accept=".csv,text/csv"></label>',
     ),
     "Importar base",
@@ -248,13 +250,15 @@ function contatos() {
   return html(
     '<article class="card">',
     '<p class="kicker">Minha base</p>',
-    "<h2>Clientes e fornecedores</h2>",
-    "<p>Guarde contatos próprios e adicione empresas encontradas na busca.</p>",
-    detail("Cadastrar contato", cadastro),
+    `<h2>${prod ? "Fornecedores" : "Clientes"}</h2>`,
+    prod
+      ? "<p>Guarde seus fornecedores e adicione empresas encontradas na busca.</p>"
+      : "<p>Guarde os produtores que compram com a cooperativa.</p>",
+    detail(`Cadastrar ${nome}`, cadastro),
     " ",
-    detail("Importar contatos de um CSV", importacao),
+    detail(`Importar ${nome}s de um CSV`, importacao),
     " ",
-    st.contatos.map(contatoRow).join("") || '<p class="empty">Nenhum contato cadastrado.</p>',
+    st.contatos.map(contatoRow).join("") || `<p class="empty">Nenhum ${nome} cadastrado.</p>`,
     "</article>",
   );
 }
@@ -413,8 +417,9 @@ function draw() {
   const mainBtn = prod ? btn("Nova cotação", "nova", "") : btn("Convidar cooperado", "convidar", "");
   const abas = [
     ["inicio", prod ? "Cotações" : "Cooperados"],
-    ["contatos", "Contatos"],
-    ["busca", "Buscar fornecedores"],
+    ["contatos", prod ? "Fornecedores" : "Clientes"],
+    // A busca serve para achar fornecedores: só o produtor usa.
+    ...(prod ? [["busca", "Buscar fornecedores"]] : []),
   ];
   const atual = (k) => tab === k || (k === "inicio" && ["nova", "order", "convite"].includes(tab));
   app.innerHTML = html(
@@ -553,8 +558,13 @@ function csv(str) {
   rows.push(row);
   rows = rows.filter((r) => r.some(Boolean));
   const keys = rows.shift() || [];
-  if (keys.join(",") !== "tipo,nome,cidade,uf,canal" || rows.some((r) => r.length !== 5))
-    throw Error("Confira o cabeçalho e as cinco colunas do modelo.");
+  // O tipo vem do perfil; a coluna "tipo" dos arquivos antigos é aceita e o servidor confere.
+  const cols = keys.join(",");
+  if (
+    !["nome,cidade,uf,canal", "tipo,nome,cidade,uf,canal"].includes(cols) ||
+    rows.some((r) => r.length !== keys.length)
+  )
+    throw Error("Confira o cabeçalho e as colunas do modelo: nome, cidade, uf, canal.");
   return rows.map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i]])));
 }
 async function submit(f) {

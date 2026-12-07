@@ -114,6 +114,26 @@ await test("coop enxerga adoção, sem preços nem histórico privado", async ()
   assert.equal((await call({ acao: "pedido" }, c)).s, 403);
   assert.equal((await call(null, p)).b.usuario, null);
 });
+await test("cooperativa cadastra clientes e produtor cadastra fornecedores", async () => {
+  const cliente = { nome: "Fazenda Exemplo", cidade: "Sorriso", uf: "MT", canal: "compras@example.org" };
+  const semTipo = await call({ acao: "contatos", itens: [cliente] }, c);
+  assert.equal(semTipo.b.qtd, 1);
+  assert.equal((await call(null, c)).b.contatos[0].tipo, "cliente");
+  const errado = await call({ acao: "contatos", itens: [{ ...cliente, tipo: "fornecedor" }] }, c);
+  assert.equal(errado.s, 400);
+  assert.match(errado.b.erro, /cooperativa cadastra só clientes/);
+  assert.equal((await call({ acao: "buscar", cidade: "Sorriso", uf: "MT", produto: "Diesel" }, c)).s, 403);
+  const prod = (await call({ acao: "demo", papel: "produtor" })).c;
+  const lote = [
+    { ...cliente, nome: "Revenda A" },
+    { ...cliente, nome: "Cliente B", tipo: "cliente" },
+  ];
+  const recusado = await call({ acao: "contatos", itens: lote }, prod);
+  assert.equal(recusado.s, 400);
+  assert.match(recusado.b.erro, /^Registro 2 do lote: O produtor cadastra só fornecedores/);
+  assert.equal((await call({ acao: "contatos", itens: [lote[0]] }, prod)).b.qtd, 1);
+  assert.equal((await call(null, prod)).b.contatos[0].tipo, "fornecedor");
+});
 await test("conta real, convite de uso único e nova autenticação", async () => {
   criarOrg("Real", "coop@example.org", password("segredo-de-teste"));
   real = (await call({ acao: "entrar", email: "coop@example.org", senha: "segredo-de-teste" })).c;

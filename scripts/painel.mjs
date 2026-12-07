@@ -9,7 +9,8 @@ const files = {
   "/painel/index.html": "index.html",
   "/painel/painel.js": "painel.js",
   "/painel/painel.css": "painel.css",
-  "/painel/modelo.csv": "modelo.csv",
+  "/painel/modelo-fornecedores.csv": "modelo-fornecedores.csv",
+  "/painel/modelo-clientes.csv": "modelo-clientes.csv",
 };
 createServer(async (req, res) => {
   try {

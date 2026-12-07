@@ -191,10 +191,18 @@ export async function handle(req) {
     if (ac === "contatos") {
       if (!Array.isArray(b.itens) || b.itens.length < 1 || b.itens.length > 200)
         fail("Use até 200 contatos por lote.");
+      // Cada perfil tem a sua base: a cooperativa guarda clientes (produtores) e o produtor, fornecedores.
+      const tipo = u.papel === "cooperativa" ? "cliente" : "fornecedor";
       const qtd = tx(() =>
         b.itens.reduce((sum, x, i) => {
           try {
-            if (!x || !["cliente", "fornecedor"].includes(x.tipo)) fail("Escolha cliente ou fornecedor.");
+            if (!x || typeof x !== "object") fail("Contato inválido.");
+            if (x.tipo !== undefined && x.tipo !== "" && x.tipo !== tipo)
+              fail(
+                tipo === "cliente"
+                  ? "A cooperativa cadastra só clientes."
+                  : "O produtor cadastra só fornecedores.",
+              );
             const f = x.fonte ? txt(x.fonte, 1200) : "";
             if (f && !/^https:\/\//i.test(f)) fail("Fonte inválida.");
             return (
@@ -203,7 +211,7 @@ export async function handle(req) {
                 run(
                   "INSERT INTO contato(dono,tipo,nome,cidade,uf,canal,fonte)VALUES(?,?,?,?,?,?,?) ON CONFLICT(dono,tipo,nome,cidade,uf) DO NOTHING",
                   u.id,
-                  x.tipo,
+                  tipo,
                   txt(x.nome),
                   txt(x.cidade, 70),
                   ufOk(x.uf),
@@ -221,6 +229,7 @@ export async function handle(req) {
       return reply({ qtd });
     }
     if (ac === "buscar") {
+      role(u, "produtor");
       limit("busca:" + u.id, 15);
       limit("busca-geral", 100);
       return reply(await buscar(txt(b.cidade, 70), ufOk(b.uf), txt(b.produto, 70)));
