@@ -71,6 +71,11 @@ const NUMEROS: { valor: string; unidade?: string; rotulo: string }[] = [
 ];
 
 // As regras que o código garante, na voz do produtor (lib/negociacao.ts, lib/compra.ts).
+// Largura de um valor na fonte display, em em, medida no navegador: algarismo 0,4; ponto e vírgula 0,19; espaço 0,1;
+// travessão 0,3; o resto (R, $, %) 0,45, com folga. Com ela, um valor longo encolhe até caber na coluna, sem quebrar.
+const emDoValor = (v: string) =>
+  [...v].reduce((s, c) => s + (/\d/.test(c) ? 0.4 : /[.,]/.test(c) ? 0.19 : c === " " ? 0.1 : /[–-]/.test(c) ? 0.3 : 0.45), 0);
+
 const REGRAS = [
   "Diz que é uma inteligência artificial logo no alô.",
   "Não sabe o seu teto: leva só uma meta de preço.",
@@ -444,10 +449,13 @@ export default async function Landing({ searchParams }: { searchParams: Busca })
           </Titulo>
           <dl className="mt-12 grid grid-cols-2 gap-y-10 border-t border-border pt-10 lg:grid-cols-4">
             {numeros.map((n) => (
-              <div key={n.valor} className="pr-4">
+              <div key={n.valor} className="@container pr-4">
                 <dt className="sr-only">{n.rotulo}</dt>
                 <dd className="m-0">
-                  <span className="block font-display text-[48px] leading-[0.85] text-tinta tabular-nums sm:text-[64px]">
+                  <span
+                    className="block font-display leading-[0.85] whitespace-nowrap text-tinta tabular-nums [--tam:48px] [--un:15px] sm:[--tam:64px] sm:[--un:17px]"
+                    style={{ fontSize: `min(var(--tam), calc((100cqi - ${n.unidade ? "var(--un)" : "0px"}) / ${emDoValor(n.valor).toFixed(2)}))` }}
+                  >
                     {n.valor}
                     {n.unidade ? <span className="ml-1 font-sans text-[22px] font-medium text-palha sm:text-[26px]">{n.unidade}</span> : null}
                   </span>
