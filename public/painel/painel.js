@@ -8,6 +8,8 @@ const $ = (q) => document.querySelector(q),
     );
 const money = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
   dt = (s) => s.split("-").reverse().join("/"),
+  // "1 cotação", "3 cotações", "0 cotações": o singular só com 1.
+  conta = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`,
   now = (n = 0) => {
     const d = new Date();
     d.setDate(d.getDate() + n);
@@ -205,7 +207,7 @@ const cooperadoRow = (c) =>
   html(
     '<div class="row">',
     `<b>${esc(c.nome)}</b>`,
-    `<small>${esc(c.email || "Espaço de demonstração")} · ${c.pedidos} cotação(ões)</small>`,
+    `<small>${esc(c.email || "Espaço de demonstração")} · ${conta(c.pedidos, "cotação", "cotações")}</small>`,
     c.ultimo && porVoz(c.ultimo)
       ? `<small>Última: ${esc(c.ultimo.produto)}</small><div class="bar tags">${seloVoz()}${estadoPill(c.ultimo)}</div>`
       : "",
@@ -851,7 +853,11 @@ async function submit(f) {
       throw Error(`Arquivo muito grande para ${itens.length} linhas. Confira se há campos muito longos.`);
     const r = await api({ acao: "contatos", itens });
     await refresh();
-    say(`${r.qtd} cadastro(s) incluído(s). ${itens.length - r.qtd} duplicata(s).`);
+    const dup = itens.length - r.qtd;
+    say(
+      `${conta(r.qtd, "cadastro incluído", "cadastros incluídos")}.` +
+        (dup ? ` ${conta(dup, "duplicata ignorada", "duplicatas ignoradas")}.` : ""),
+    );
     return;
   }
   if (a === "pedido") {
