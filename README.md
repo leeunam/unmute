@@ -92,7 +92,7 @@ A gente não confia num LLM para guardar segredo nem para fazer conta. Por isso,
 
 ## O que medimos
 
-Numa conversa simples, a resposta começa em média **1,54 s** depois que a pessoa para de falar. No fluxo completo, com o pedido virando tarefa e as ligações, a média ficou entre **1,8 e 2,0 s**.
+Numa conversa simples, a resposta começa em média **1,54 s** depois que a pessoa para de falar. No fluxo completo, com o pedido virando tarefa e as ligações, a média ficou entre **1,8 e 2,1 s** (2,06 s na rodada de ponta a ponta do TESTES.md; 1,8 s nas pernas medidas com a voz atual).
 
 | Teste | Resultado |
 |---|---|

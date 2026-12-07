@@ -61,7 +61,7 @@ const ICONE_CAPACIDADE: Record<string, Icone> = {
 // Medidos e registrados em TESTES.md e no README.
 const NUMEROS: { valor: string; unidade?: string; rotulo: string }[] = [
   { valor: "1,54", unidade: "s", rotulo: "até a resposta começar, numa conversa simples" },
-  { valor: "1,8–2,0", unidade: "s", rotulo: "no fluxo completo, com o pedido e as ligações" },
+  { valor: "1,8–2,1", unidade: "s", rotulo: "no fluxo completo, com o pedido e as ligações" },
   { valor: "14/14", rotulo: "negociações em texto, e o teto nunca apareceu na fala" },
   { valor: "71", rotulo: "testes automáticos das regras e do painel, sem LLM" },
 ];
