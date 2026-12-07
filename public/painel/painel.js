@@ -851,13 +851,25 @@ function csv(str) {
   row.push(v.trim());
   rows.push(Object.assign(row, { linha: inicio }));
   rows = rows.filter((r) => r.some(Boolean));
-  const cab = rows.shift() || [];
+  let cab = rows.shift() || [];
+  // O Excel salva as colunas vazias formatadas à direita como ";" a mais: coluna sem nome e sem dados é ignorada.
+  const usada = cab.map((k, i) => Boolean(k) || rows.some((r) => r[i]));
+  if (!usada.every(Boolean)) {
+    const tira = (r) => Object.assign(r.filter((_, i) => usada[i] ?? true), { linha: r.linha });
+    cab = tira(cab);
+    rows = rows.map(tira);
+  }
   const keys = cab.map((k) => COLUNA[semAcento(k)]);
   const faltam = ["nome", "cidade", "uf", "canal"].filter((k) => !keys.includes(k));
-  if (faltam.length || keys.some((k) => !k))
+  const errada = keys.indexOf(undefined);
+  if (faltam.length || errada >= 0)
     throw Error(
       `Confira o cabeçalho (linha ${cab.linha ?? 1}): o modelo tem as colunas nome, cidade, uf e canal` +
-        (faltam.length ? `; falta ${faltam.join(", ")}.` : `; «${cab[keys.indexOf(undefined)]}» não é uma delas.`),
+        (faltam.length
+          ? `; falta ${faltam.join(", ")}.`
+          : cab[errada]
+            ? `; «${cab[errada]}» não é uma delas.`
+            : `; a coluna ${errada + 1} está sem nome e tem dados (linha ${rows.find((r) => r[errada])?.linha}). Apague a coluna ou dê a ela um nome do modelo.`),
     );
   const erros = [];
   for (const r of rows) {
