@@ -174,14 +174,15 @@ export function DemoConversa({ roteiro = ROTEIRO }: { roteiro?: Roteiro }) {
             <p className="text-[15px] leading-tight font-semibold">Desenrola Agro</p>
             <p className="text-xs text-muted-foreground">Assistente de compras por voz</p>
           </div>
-          <span className="flex items-center gap-2 rounded-full bg-surface-accent-hover px-3 py-1 text-xs font-medium text-primary-ink">
+          {/* Abaixo de 420 px a pílula fica só com a onda: com o texto, o nome e a descrição iam para 5 linhas. */}
+          <span className="flex shrink-0 items-center gap-2 rounded-full bg-surface-accent-hover px-3 py-1 text-xs font-medium text-primary-ink">
             <span className="onda" data-ativa={quadro.etapa !== "fechada"}>
               <i />
               <i />
               <i />
               <i />
             </span>
-            Na linha
+            <span className="max-[419px]:hidden">Na linha</span>
           </span>
         </div>
 

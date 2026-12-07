@@ -39,7 +39,7 @@ export function EtapasCompra({ atual }: { atual: EtapaCompra }) {
               )}
               <span
                 className={cn(
-                  "m-fade relative grid size-6 place-items-center rounded-full text-primary-foreground",
+                  "m-fade relative z-[1] grid size-6 place-items-center rounded-full text-primary-foreground",
                   feita && "bg-primary",
                   agora && "anel-vivo bg-primary",
                   !feita && !agora && "bg-card shadow-1",
