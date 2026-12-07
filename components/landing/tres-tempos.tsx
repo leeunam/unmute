@@ -237,7 +237,7 @@ function TelaDecisao({ p }: { p: number }) {
         <div className="flex items-center gap-3 rounded-2xl bg-status-success-bg px-5 py-3.5 text-status-success-ink">
           <SealCheck weight="fill" className="size-7 shrink-0" />
           <p className="text-[16px] font-semibold">
-            Fechada com o A · Distribuidora Boa Vista · <span className="tabular-nums">R$ 14.200</span>
+            Fechada com o A · Distribuidora Boa Vista · <span className="whitespace-nowrap tabular-nums">R$ 14.200</span>
           </p>
         </div>
       </Surge>
