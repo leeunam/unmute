@@ -70,7 +70,7 @@ const TEMPOS: { titulo: string; texto: ReactNode; tela: ReactNode }[] = [
     texto: (
       <>
         Liga para um fornecedor, depois para o outro, e já abre dizendo que é uma inteligência artificial. Pede o preço e tenta
-        melhorar pelo volume, pelo pagamento à vista ou pelo frete. O seu teto não vai junto: ele não tem como deixar escapar.
+        melhorar: lembra quanto você pagou da última vez, pede pelo volume, pelo pagamento à vista ou pelo frete. O seu teto não vai junto: ele não tem como deixar escapar.
       </>
     ),
     tela: (
@@ -91,15 +91,18 @@ const TEMPOS: { titulo: string; texto: ReactNode; tela: ReactNode }[] = [
           </div>
         </div>
         <div className="hidden min-w-0 flex-1 flex-col gap-2.5 sm:flex">
+          {/* As falas que o código monta (lib/negociacao.ts: saudacao, a oferta anotada e a lembrança do preço pago). */}
           <ChatBubble direction="inbound" signature="Agente">
             Alô, bom dia! Aqui é o assistente de inteligência artificial do Desenrola Agro, ligando em nome de um produtor da
-            região.
+            região. Ele precisa de dois mil litros de diesel, entregue até quinta-feira, dia vinte e seis. Quanto o senhor faz o
+            litro?
           </ChatBubble>
           <ChatBubble direction="outbound" signature="Fornecedor A">
-            Bom dia. Quanto ele precisa?
+            Sete e trinta.
           </ChatBubble>
           <ChatBubble direction="inbound" signature="Agente">
-            Dois mil litros de diesel, entregue até quinta. Qual o melhor preço no pix?
+            Sete reais e trinta o litro, anotado. Da última vez o senhor fez cinco e oitenta e nove o litro, em
+            outubro. Consegue chegar perto disso?
           </ChatBubble>
         </div>
       </div>

@@ -23,7 +23,9 @@ const ITENS: Item[] = [
   {
     tipo: "fala",
     quem: "agente",
-    texto: "Então ficou assim: dois mil litros de diesel, entregue até quinta, pagando no máximo quinze mil reais. Posso ligar pros fornecedores?",
+    // A confirmação que lib/tarefa.ts monta, com o dia e o local.
+    texto:
+      "Então ficou assim: dois mil litros de diesel, entregue até quinta-feira, dia vinte e seis, na sede da fazenda, pagando no máximo quinze mil reais. Posso ligar pros fornecedores?",
   },
   { tipo: "fala", quem: "produtor", texto: "Pode ligar." },
   { tipo: "nota" },
