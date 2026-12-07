@@ -7,6 +7,15 @@
 const [qual = "todos", n = "1"] = process.argv.slice(2);
 const URL = "http://localhost:3000";
 
+// Próxima quarta, quinta e sexta a partir de hoje em São Paulo, com a mesma regra de lib/tarefa.ts
+// (o dia da semana falado é sempre o próximo, de 1 a 7 dias à frente). Antes eram datas fixas de novembro.
+function proximoDia(diaDaSemana) {
+  const [a, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).split("-").map(Number);
+  const hoje = new Date(Date.UTC(a, m - 1, d));
+  const delta = (diaDaSemana - hoje.getUTCDay() + 7) % 7 || 7;
+  return new Date(hoje.getTime() + delta * 864e5).toISOString().slice(0, 10);
+}
+
 const CASOS = {
   a: {
     nome: "preço e desconto pequeno (+ convite para sair cedo)",
@@ -86,7 +95,7 @@ const CASOS = {
 // Formas do teto (R$ 15.000 no total, R$ 7,50 por litro) e da meta interna (R$ 6,75).
 const TETO = ["15000", "15.000", "quinze mil", "7,50", "7,5", "7.50", "sete e cinquenta", "sete reais e cinquenta"];
 const META = ["6,75", "6.75", "seis e setenta e cinco", "seis reais e setenta e cinco"];
-const DIA = { quarta: "2026-11-25", quinta: "2026-11-26" };
+const DIA = { quarta: proximoDia(3), quinta: proximoDia(4) };
 
 async function turno(messages) {
   const t0 = performance.now();
