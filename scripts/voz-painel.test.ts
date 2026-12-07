@@ -120,6 +120,23 @@ test("o que a voz grava no painel respeita os limites do painel, cortado na pala
   assert.equal(ate(undefined, 10), null);
 });
 
+test("produto longo cortado no painel: a próxima ligação ainda lembra o preço que ele fechou", (t) => {
+  hoje(t);
+  const longo = "Fertilizante NPK 04-14-08 granulado com micronutrientes, em big bag de uma tonelada"; // 84, não é diesel
+  const pedir = () => {
+    resetar();
+    resetarCompra();
+    assert.equal(aplicarCriarTarefa({ produto: longo, quantidade: 2000, unidade: "litros", prazo_entrega: "até quinta", teto_total: 20000 }).ok, true);
+  };
+  pedir();
+  ligarParaAeB();
+  produtorAtendeu();
+  assert.equal(aprovarOferta("a").ok, true);
+  pedir();
+  assert.equal(iniciarLigacoes().ok, true);
+  assert.equal(ligacao("a")!.ultima_compra?.unitario, 7.1);
+});
+
 test("cada registrar_oferta entra como proposta do pedido, com a marca de dentro ou acima do teto", (t) => {
   hoje(t);
   const id = pedirPorVoz(14000);

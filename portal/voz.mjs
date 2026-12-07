@@ -80,7 +80,9 @@ export function ultimoPreco(dono, fornecedor, produto, unidade, antesDe) {
 }
 /** Para o negociador da voz: o último preço pago ao fornecedor, em reais. */
 export function ultimoPrecoVoz(fornecedor, produto, unidade) {
-  const u = ultimoPreco(contaVoz(), fornecedor, produto, unidade);
+  // O pedido da voz grava produto e unidade cortados (ate, abaixo): a busca usa o mesmo corte, ou um produto
+  // longo nunca acha o preço que ele mesmo gravou ao fechar.
+  const u = ultimoPreco(contaVoz(), fornecedor, ate(produto, LIMITE_VOZ.produto), ate(unidade, LIMITE_VOZ.unidade));
   return u && { unitario: u.unitario / 100, data: u.data, exemplo: !!u.exemplo };
 }
 /** A lista do painel do produtor: por fornecedor, da compra mais recente para a mais antiga. */
