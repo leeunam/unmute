@@ -21,7 +21,7 @@ DOMINIO=${DOMINIO:-desenrola.daviduarte.com.br}
 TAG="desenrola:$(git rev-parse --short HEAD)"
 remoto() { ssh -o ServerAliveInterval=60 -i "$HOME/.ssh/id_rsa" "$VPS" "$@"; }
 
-echo "0/4 relógio da VPS"
+echo "0/5 relógio da VPS"
 diferenca() { echo $(( $(remoto date -u +%s) - $(date -u +%s) )); }
 D=$(diferenca)
 if [ "${D#-}" -gt 60 ]; then
@@ -32,7 +32,7 @@ if [ "${D#-}" -gt 60 ]; then
 fi
 echo "  ok (diferença ${D}s)"
 
-echo "1/4 chaves → /root/desenrola/app.env"
+echo "1/5 chaves → /root/desenrola/app.env"
 valor() { grep -E "^$1=" .env.local | head -1 | cut -d= -f2- || true; }
 CHAVES=$(valor FEITA_API_KEYS)
 if [ -z "$CHAVES" ]; then
@@ -51,10 +51,10 @@ echo "  FEITA_API_KEYS: $(echo "$CHAVES" | tr ',' '\n' | cut -c1-8 | sed 's/$/�
 } |
   remoto 'mkdir -p /root/desenrola && umask 077 && cat > /root/desenrola/app.env'
 
-echo "2/4 build da imagem $TAG na VPS"
+echo "2/5 build da imagem $TAG na VPS"
 git archive --format=tar HEAD | remoto "docker build -q -t $TAG -"
 
-echo "3/4 serviço desenrola_app (com backup do SQLite antes de subir a imagem nova)"
+echo "3/5 serviço desenrola_app (com backup do SQLite antes de subir a imagem nova)"
 # Variáveis com \$ rodam na VPS; \$TAG sem barra vem daqui.
 remoto bash -s <<REMOTO
 set -e
@@ -88,7 +88,7 @@ docker image prune -f --filter label=projeto=desenrola-agro >/dev/null || true
 echo "  imagens do desenrola: \$(docker image ls desenrola --format '{{.Tag}}' | paste -sd' ' -); disco: \$(df -h / | awk 'NR==2 {print \$4 " livres de " \$2}')"
 REMOTO
 
-echo "4/4 rota no Traefik"
+echo "4/5 rota no Traefik"
 remoto 'cat > /etc/easypanel/traefik/config/desenrola.yaml' <<YAML
 # Desenrola Agro. Criado fora do Easypanel pelo scripts/deploy-vps.sh do repo leeunam/unmute.
 # Para desfazer: apague este arquivo e rode "docker service rm desenrola_app".
@@ -119,5 +119,15 @@ http:
         servers:
           - url: "http://desenrola_app:3000/"
 YAML
+
+echo "5/5 demo zerada: memória de preços no exemplo"
+# O mesmo POST /api/tarefa que zera cada ensaio: tarefa e compra limpas, e o histórico do produtor da demo volta
+# ao exemplo (o A fez R$ 5,89), seja vazio ou só com ensaios. Outros produtores não mudam (portal/voz.mjs).
+ZERADA=
+for _ in $(seq 1 60); do
+  curl -fsS -o /dev/null -X POST "https://$DOMINIO/api/tarefa" 2>/dev/null && { ZERADA=1; break; }
+  sleep 2
+done
+[ -n "$ZERADA" ] && echo "  ok" || echo "  o app não respondeu em 2 min: rode curl -X POST https://$DOMINIO/api/tarefa" >&2
 
 echo "pronto: https://$DOMINIO (o certificado pode levar alguns segundos na 1ª vez)"

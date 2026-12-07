@@ -617,3 +617,39 @@ dialog::backdrop {
     font-size: 0.72rem;
   }
 }
+/* Memória de preços: a última compra na proposta e a lista do que o produtor pagou. */
+.proposta .ultima {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+.proposta .ultima .var {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.proposta .ultima.sobe .var {
+  color: #8a4b12;
+}
+.proposta .ultima.desce .var {
+  color: #1f4a1f;
+}
+.strip > .historico {
+  grid-column: 1 / -1;
+}
+.precos {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.precos li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}

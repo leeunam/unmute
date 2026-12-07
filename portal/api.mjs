@@ -1,6 +1,6 @@
 import { all, one, run, tx, token, hash, password, matches, criarOrg } from "./store.mjs";
 import { buscar } from "./busca.mjs";
-import { contaVoz, fecharPedidoVoz } from "./voz.mjs";
+import { contaVoz, fecharPedidoVoz, precosPagos, ultimoPreco } from "./voz.mjs";
 const day = 86400000;
 const fail = (message, status = 400) => {
   throw Object.assign(new Error(message), { status });
@@ -80,9 +80,13 @@ const overview = (u) => ({
               ? "SELECT o.*,c.nome FROM oferta o JOIN contato c ON c.id=o.contato WHERE o.pedido=? ORDER BY o.id"
               : "SELECT o.*,c.nome FROM oferta o JOIN contato c ON c.id=o.contato WHERE o.pedido=? ORDER BY o.total,o.entrega,o.id",
             p.id,
+          ).map((o) =>
+            // Memória de preços: o último preço pago a esse fornecedor por esse produto, antes desta cotação.
+            p.origem === "voz" ? { ...o, ultima: ultimoPreco(u.id, o.nome, p.produto, p.unidade, p.id) ?? null } : o,
           ),
         }))
       : [],
+  precos: u.papel === "produtor" ? precosPagos(u.id) : [],
 });
 export async function handle(req) {
   let cookie;

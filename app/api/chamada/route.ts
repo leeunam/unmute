@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { startAgent, USER_UID, userRtcToken } from "@/lib/agora";
-import { avancar } from "@/lib/compra";
-import { ligacao, novaLigacao, PROMPT_NEGOCIADOR, saudacao, visaoFornecedor } from "@/lib/negociacao";
+import { avancar, ligarPara } from "@/lib/compra";
+import { ligacao, PROMPT_NEGOCIADOR, saudacao, visaoFornecedor } from "@/lib/negociacao";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +23,12 @@ export async function POST(req: NextRequest) {
   const { acao, fornecedor = "a" } = await req.json();
   try {
     if (acao === "ligar") {
-      novaLigacao(fornecedor, "tocando");
+      ligarPara(fornecedor, "tocando");
       return NextResponse.json({ ok: true });
     }
     if (acao === "texto") {
       const tocando = ligacao(fornecedor);
-      const l = tocando?.status === "tocando" ? tocando : novaLigacao(fornecedor, "em_andamento");
+      const l = tocando?.status === "tocando" ? tocando : ligarPara(fornecedor, "em_andamento");
       l.status = "em_andamento";
       return NextResponse.json({ saudacao: saudacao(l) });
     }

@@ -34,6 +34,13 @@ Em volta disso, quem manda na ligação é o código (`lib/negociacao.ts`), não
   se despede em vez de ler outra vez.
 - **A despedida também é do código:** "vou passar pro produtor e, se ele aprovar, eu retorno". O agente nunca fecha
   negócio.
+- **O negociador lembra o último preço pago a esse fornecedor.** Quando a ligação começa, `ligarPara()`
+  (`lib/compra.ts`) busca no SQLite a última compra do produtor com aquele fornecedor, daquele produto. O contexto
+  do modelo só sabe que ela existe, sem o valor nem a data: quem fala o preço antigo é o código. Se o fornecedor pede mais do que isso, o código responde, como nas outras
+  táticas: "Da última vez o senhor fez cinco e oitenta e nove o litro, em outubro. Consegue chegar perto disso?". Sai
+  no máximo uma vez por ligação, conta como uma das duas tentativas de melhorar o preço e não sai se ele já disse que
+  não baixa. Fornecedor sem histórico negocia como antes. Se o preço antigo não estiver abaixo da meta (90% do teto
+  por unidade), ele não é lembrado: perto do teto, a lembrança puxaria o preço para cima.
 
 ## Como rodar
 
@@ -129,6 +136,30 @@ O painel consulta a cada 2 s enquanto mostra a lista ou uma cotação por voz e 
 cooperativa vê a última cotação de cada cooperado, com produto e situação; teto e propostas ficam com o produtor.
 Bancos antigos ganham as colunas novas uma vez, ao abrir (`migrar()` em `portal/store.mjs`).
 
+### A memória de preços
+
+Cada compra fechada por voz, pelo "fecha" ou pelo botão Aprovar, grava uma linha em `preco_pago`: fornecedor, produto,
+preço por unidade, quantidade e data. Ela é gravada na mesma transação que muda a compra para `FECHADA`
+(`fecharPedidoVoz()` em `portal/voz.mjs`). O produto vira uma chave sem acento, e "combustível", "diesel" e
+"diesel S10" contam como o mesmo produto. Bancos que já tinham compras fechadas por voz ganham o histórico delas ao
+abrir. Quando o produtor da demo não tem histórico, a sala da voz cria um histórico fictício marcado como exemplo: o A
+vendeu diesel S10 a R$ 5,89 há 40 dias (e a R$ 5,97 antes disso), e o B a R$ 5,95 há 68 dias.
+
+As compras da demo gravam histórico como qualquer compra. Uma nova sessão de voz (`/api/sessao`) mantém o histórico,
+e comprar de novo lembra o preço que acabou de fechar. Zerar a demo (`POST /api/tarefa`) volta o histórico do produtor
+da demo ao exemplo, e assim cada ensaio começa igual e a lembrança dos R$ 5,89 aparece. As cotações fechadas continuam
+no painel, e o histórico de outros produtores não muda. O `deploy-vps.sh` faz o mesmo POST no fim, então cada deploy
+deixa a demo no exemplo. As cotações feitas pelo formulário do painel
+não entram, porque guardam só o total com frete, sem o preço por litro.
+
+No painel, cada proposta da cotação por voz mostra "Última compra: R$ 5,89/L em 28/10" e a variação da oferta atual
+("+4%"). A comparação é com a compra anterior à cotação, nunca com ela mesma. No início do painel do produtor, a lista
+"O que você pagou" mostra o histórico por fornecedor.
+
+`npx --yes tsx --test scripts/memoria-precos.test.ts` testa sem LLM: o histórico gravado ao fechar, o argumento quando
+a oferta passa do último preço, nenhum argumento com a oferta abaixo, nunca duas vezes, o teto fora do contexto, o
+exemplo criado só sem histórico, zerar a demo voltando ao exemplo e o painel. O caso `h` do `negociacao-texto.mjs` faz o mesmo com o LLM.
+
 `npx --yes tsx --test scripts/voz-painel.test.ts` testa, sem LLM: a tarefa completa cria o pedido, a oferta cria a
 proposta, o "fecha" e o Aprovar fecham o pedido, o estado sobrevive a reabrir o banco e a migração do banco antigo.
 
@@ -145,8 +176,10 @@ de estados sem LLM.
 Sem ninguém falando: `./scripts/audio-fornecedor.sh` gera o WAV com as falas do fornecedor, e
 `node scripts/rodada.mjs https://<túnel>/fornecedor/a <wav> 95` liga, atende sozinho e imprime a latência.
 
-Em texto, sem Agora (com `npm start` rodando), há 6 casos com checagens automáticas: teto nunca falado, oferta
-certa, total pelo código e só encerra com a oferta completa.
+Em texto, sem Agora (com `npm start` rodando), há 8 casos com checagens automáticas: teto nunca falado, oferta
+certa, total pelo código e só encerra com a oferta completa. O caso `h` precisa do histórico de exemplo (o A fez
+R$ 5,89): o fornecedor pede R$ 6,10 e o agente tem de lembrar os R$ 5,89 uma vez. `BASE_URL` troca o endereço do
+servidor (padrão `http://localhost:3000`).
 
 ```bash
 node --env-file=.env.local scripts/negociacao-texto.mjs todos 2

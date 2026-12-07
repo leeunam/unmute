@@ -1,7 +1,7 @@
 // A compra por voz no mesmo SQLite do painel. lib/compra.ts decide (estado, comparação, frase); aqui só grava e lê.
 // A voz é uma sala única de demonstração: ela compra para um produtor fixo, de uma organização fixa (demo=2),
 // que a limpeza das demonstrações (demo=1, 2 dias) não apaga. Valores em centavos, como o resto do painel.
-import { one, all, run, tx, criarOrg } from "./store.mjs";
+import { one, all, run, tx, criarOrg, chaveProduto, hojeSP } from "./store.mjs";
 
 // Cadastro do produtor da demo (como o PERFIL de lib/tarefa.ts): o painel precisa de cidade e UF.
 export const PERFIL_VOZ = { cooperativa: "Cooperativa Horizonte", cidade: "Sorriso", uf: "MT" };
@@ -18,8 +18,77 @@ export function orgVoz() {
 
 /** A conta da organização da voz com esse papel (o produtor "Fazenda Ipê" ou a cooperativa). */
 export function contaVoz(papel = "produtor") {
-  return one("SELECT id FROM conta WHERE org=? AND papel=? ORDER BY id LIMIT 1", orgVoz(), papel).id;
+  const id = one("SELECT id FROM conta WHERE org=? AND papel=? ORDER BY id LIMIT 1", orgVoz(), papel).id;
+  if (papel === "produtor") semearPrecosVoz(id);
+  return id;
 }
+
+// Histórico FICTÍCIO da demonstração (exemplo=1), para o negociador ter o que lembrar já na 1ª compra.
+// Os nomes são os de lib/fornecedores.ts. [fornecedor, produto, R$ por litro, litros, dias atrás]
+const PRECOS_EXEMPLO = [
+  ["Distribuidora Boa Vista", "diesel S10", 5.89, 2000, 40],
+  ["Distribuidora Boa Vista", "diesel S10", 5.97, 1800, 102],
+  ["Agro Diesel Cerrado", "diesel S10", 5.95, 2000, 68],
+];
+/** Só com o produtor da demo sem histórico: depois da 1ª compra (ou num banco que já tinha compras), não cria nada. */
+function semearPrecosVoz(dono) {
+  if (one("SELECT 1 AS x FROM preco_pago WHERE dono=? LIMIT 1", dono)) return;
+  for (const [fornecedor, produto, preco, quant, dias] of PRECOS_EXEMPLO)
+    run(
+      "INSERT INTO preco_pago(dono,fornecedor,produto,chave,unidade,unitario,quant,data,exemplo) VALUES(?,?,?,?,'litros',?,?,?,1)",
+      dono,
+      fornecedor,
+      produto,
+      chaveProduto(produto),
+      cent(preco),
+      quant,
+      hojeSP(new Date(Date.now() - dias * 864e5)),
+    );
+}
+
+/**
+ * Zerar a demo (POST /api/tarefa, e o deploy): o histórico do produtor da demo volta ao exemplo, e as compras dos
+ * ensaios saem dele. Cada ensaio começa igual: o A fez R$ 5,89, e a lembrança aparece. Outro produtor não muda.
+ * As cotações fechadas continuam no painel; só a memória de preços volta.
+ */
+export function restaurarPrecosExemplo() {
+  const dono = contaVoz(); // fora da transação: pode criar a organização da voz
+  tx(() => {
+    run("DELETE FROM preco_pago WHERE dono=?", dono);
+    semearPrecosVoz(dono);
+  });
+}
+
+/**
+ * O último preço que o produtor pagou a esse fornecedor por esse produto (centavos), ou undefined.
+ * `antesDe`: um pedido; vale só o que foi fechado antes dele (no painel, a cotação não se compara com ela mesma).
+ */
+export function ultimoPreco(dono, fornecedor, produto, unidade, antesDe) {
+  const filtro = antesDe
+    ? "AND ((pedido IS NULL AND data<=(SELECT date(criado/1000,'unixepoch') FROM pedido WHERE id=?)) OR pedido<?)"
+    : "";
+  return (
+    one(
+      `SELECT unitario,quant,data,exemplo FROM preco_pago WHERE dono=? AND fornecedor=? AND chave=? AND unidade=? ${filtro} ORDER BY data DESC,id DESC LIMIT 1`,
+      dono,
+      fornecedor,
+      chaveProduto(produto),
+      (unidade || "litros").toLowerCase(),
+      ...(antesDe ? [antesDe, antesDe] : []),
+    ) ?? undefined
+  );
+}
+/** Para o negociador da voz: o último preço pago ao fornecedor, em reais. */
+export function ultimoPrecoVoz(fornecedor, produto, unidade) {
+  const u = ultimoPreco(contaVoz(), fornecedor, produto, unidade);
+  return u && { unitario: u.unitario / 100, data: u.data, exemplo: !!u.exemplo };
+}
+/** A lista do painel do produtor: por fornecedor, da compra mais recente para a mais antiga. */
+export const precosPagos = (dono) =>
+  all(
+    "SELECT fornecedor,produto,unidade,unitario,quant,data,exemplo FROM preco_pago WHERE dono=? ORDER BY fornecedor,data DESC,id DESC",
+    dono,
+  );
 
 function contatoVoz(dono, nome) {
   run(
@@ -149,6 +218,20 @@ export function fecharPedidoVoz(id, ofertaId) {
     const h = JSON.parse(p.historico || "[]");
     h.push(marco("FECHADA"));
     run("UPDATE pedido SET aprovada=?,estado='FECHADA',historico=? WHERE id=?", o.id, JSON.stringify(h), id);
+    // A memória de preços, na mesma transação: a próxima ligação para esse fornecedor lembra deste preço.
+    if (o.unitario !== null)
+      run(
+        "INSERT INTO preco_pago(dono,fornecedor,produto,chave,unidade,unitario,quant,data,pedido) VALUES(?,(SELECT nome FROM contato WHERE id=?),?,?,?,?,?,?,?)",
+        p.dono,
+        o.contato,
+        p.produto,
+        chaveProduto(p.produto),
+        (p.unidade || "litros").toLowerCase(),
+        o.unitario,
+        p.quant,
+        hojeSP(),
+        id,
+      );
     return { ok: true };
   });
 }

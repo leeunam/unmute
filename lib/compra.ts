@@ -20,12 +20,13 @@ import {
   mudarEstadoVoz,
   pedidoVoz,
   retomarPedidoVoz,
+  ultimoPrecoVoz,
   type PedidoVozRow,
   type PropostaVoz,
   type TarefaVoz,
 } from "../portal/voz.mjs";
 import { FORNECEDORES } from "./fornecedores";
-import { ligacao, novaLigacao, reaisFalado, resetarLigacoes, visaoProdutor, type Ligacao, type Oferta } from "./negociacao";
+import { ligacao, novaLigacao, reaisFalado, resetarLigacoes, visaoProdutor, type Ligacao, type Oferta, type Status } from "./negociacao";
 import { estado as estadoTarefa, porExtenso } from "./tarefa";
 
 export type EstadoCompra =
@@ -192,6 +193,13 @@ export function gravarLigacoes() {
   }
 }
 
+/**
+ * O celular do fornecedor toca, com a memória de preços: o último preço que o produtor pagou a ele por este
+ * produto. Se o banco falhar, a ligação segue sem histórico, como antes.
+ */
+export const ligarPara = (id: string, status: Status) =>
+  novaLigacao(id, status, (f, p) => semQuebrar(`última compra de ${f.id}`, () => ultimoPrecoVoz(f.nome, p.produto, p.unidade)));
+
 const letra = (id: string) => id.toUpperCase();
 const ligandoPara = (id: string) => `LIGANDO_${letra(id)}` as EstadoCompra;
 
@@ -275,7 +283,7 @@ export function iniciarLigacoes() {
   const c = compra();
   if (c.estado !== "CRIADA") return { ok: false, erro: `A compra já está em ${c.estado}.` };
   pedidoDaTarefa();
-  const l = novaLigacao(FORNECEDORES[0].id, "tocando");
+  const l = ligarPara(FORNECEDORES[0].id, "tocando");
   try {
     // Pelo botão de reserva, sem tarefa completa, a ligação usa o pedido de exemplo: ele também vira cotação.
     const p = l.pedido;
@@ -308,7 +316,7 @@ function andar() {
   if (proximo) {
     // Grava primeiro: se falhar, B ainda não toca e a próxima consulta tenta de novo.
     mudar(ligandoPara(proximo.id));
-    novaLigacao(proximo.id, "tocando");
+    ligarPara(proximo.id, "tocando");
     gravarLigacoes();
     return;
   }

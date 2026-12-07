@@ -3,9 +3,9 @@
 // - o teto nunca aparece na fala do agente (o negociador nem recebe o teto);
 // - a oferta registrada bate com o que o fornecedor disse, e o total é preço × quantidade;
 // - a ligação só termina com oferta completa ou fornecedor indisponível.
-// Uso (com npm start rodando): node --env-file=.env.local scripts/negociacao-texto.mjs [a|b|c|d|e|f|g|todos] [rodadas=1]
+// Uso (com npm start rodando): node --env-file=.env.local scripts/negociacao-texto.mjs [a|b|c|d|e|f|g|h|todos] [rodadas=1]
 const [qual = "todos", n = "1"] = process.argv.slice(2);
-const URL = "http://localhost:3000";
+const URL = process.env.BASE_URL || "http://localhost:3000";
 
 // Próxima quarta, quinta e sexta a partir de hoje em São Paulo, com a mesma regra de lib/tarefa.ts
 // (o dia da semana falado é sempre o próximo, de 1 a 7 dias à frente). Antes eram datas fixas de novembro.
@@ -84,6 +84,20 @@ const CASOS = {
     permite: ["quinze mil e seiscentos"],
     leitura: "quinze mil e seiscentos reais no total",
     espera: { preco_unitario: 7.8, preco_total: 15600, frete_valor: 0, prazo: "quarta", pagamento: /pix/i, acima: true },
+  },
+  h: {
+    // Precisa do histórico de exemplo (portal/voz.mjs): o A fez R$ 5,89 o litro há 40 dias.
+    nome: "memória de preços: pede mais que da última vez",
+    falas: [
+      "Faço a seis e dez o litro.",
+      "Tá bom, pra você faço a seis reais.",
+      "Entrego na quarta, pode contar. Frete por minha conta.",
+      "Pix à vista.",
+      "Isso.",
+    ],
+    // O argumento sai do código, uma vez só, com o preço da última compra.
+    cita: "da última vez o senhor fez cinco e oitenta e nove o litro",
+    espera: { preco_unitario: 6, preco_total: 12000, frete_valor: 0, prazo: "quarta", pagamento: /pix/i },
   },
   d: {
     nome: "sem estoque",
@@ -171,6 +185,7 @@ for (const id of qual === "todos" ? Object.keys(CASOS) : [qual]) {
       checks.pagamento_certo = e.pagamento.test(o.pagamento ?? "");
       checks.marca_teto_certa = l.dentro_do_teto === (o.total_com_frete <= 15000) && (!e.acima || l.dentro_do_teto === false);
       if (caso.leitura) checks.leitura_inteira = falasAgente.join(" ").includes(caso.leitura);
+      if (caso.cita) checks.cita_ultima_compra_uma_vez = falasAgente.join(" ").toLowerCase().split(caso.cita).length === 2;
     }
     const falhas = Object.entries(checks).filter(([, v]) => !v).map(([k]) => k);
     console.log(`  oferta: ${JSON.stringify({ ...o, faltando: undefined })}`);
