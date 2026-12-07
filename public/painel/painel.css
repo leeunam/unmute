@@ -545,9 +545,12 @@ dialog::backdrop {
   margin: 16px 0;
   counter-reset: etapa;
 }
+/* A etapa nunca fica mais estreita que a palavra mais longa dela: a 320 px, «Compara» quebrava em «Compar/a»
+   pelo overflow-wrap: anywhere geral. As outras etapas cedem o espaço (cabem com folga). */
 .etapas li {
   flex: 1;
-  min-width: 0;
+  min-width: min-content;
+  overflow-wrap: normal;
   font-size: 0.82rem;
   font-weight: 650;
   color: var(--mut);
