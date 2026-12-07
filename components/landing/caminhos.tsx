@@ -131,12 +131,12 @@ function PreviaCooperativa() {
         <p className="mt-1.5 text-[13px] font-bold text-[#24362d]">Fazenda Ipê</p>
         <p className="text-[10px] text-[#4e6255]">Espaço de demonstração · 1 cotação(ões)</p>
         <p className="mt-0.5 text-[10px] text-[#4e6255]">Última: diesel</p>
-        <div className="mt-1.5 flex items-center gap-1.5">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <Pilula tom="voz">por voz</Pilula>
           {/* As duas pílulas no mesmo lugar: uma sai enquanto a outra entra. */}
-          <span className="grid min-w-0 [&>*]:col-start-1 [&>*]:row-start-1">
+          <span className="grid [&>*]:col-start-1 [&>*]:row-start-1">
             <Pilula className="caminho-antes">Esperando o seu “fecha”</Pilula>
-            <Pilula tom="good" className="caminho-depois truncate">
+            <Pilula tom="good" className="caminho-depois">
               Fechada com Distribuidora Boa Vista
             </Pilula>
           </span>
