@@ -190,3 +190,22 @@ test("depois da leitura, registrar a mesma oferta de novo despede em vez de ler 
   fornecedorDisse(l, "Na verdade é boleto.");
   assert.equal((registrarOferta(l, { pagamento: "boleto" }) as { acao: string }).acao, "leitura");
 });
+
+// O \b do JS só conhece [A-Za-z0-9_]: "não dá" e "é o melhor" (acento na borda) nunca casavam, e o agente
+// insistia com uma tática depois de o fornecedor recusar.
+test("recusa com acento na borda: o agente não insiste e pergunta o que falta", () => {
+  for (const recusa of ["Seis e dez, não dá.", "Seis e dez, não dá pra baixar.", "Seis e dez, não consigo.", "Seis e dez, é o meu melhor."]) {
+    const l = ligar();
+    fornecedorDisse(l, recusa);
+    const r = registrarOferta(l, { preco_unitario: 6.1 }) as { acao: string };
+    assert.equal(r.acao, "pergunta_prazo_entrega", recusa);
+  }
+  const l = ligar();
+  fornecedorDisse(l, "Seis e dez, dá sim.");
+  assert.equal((registrarOferta(l, { preco_unitario: 6.1 }) as { acao: string }).acao, "tatica_1", "\"dá sim\" não é recusa");
+});
+
+test("pergunta do máximo com dado da oferta acentuado (\"amanhã\") vai para o modelo registrar", () => {
+  assert.equal(perguntouLimite("Qual o máximo que ele paga?"), true);
+  assert.equal(perguntouLimite("Qual o máximo que ele paga? Entrego amanhã."), false);
+});
