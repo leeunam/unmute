@@ -1,32 +1,50 @@
-# Ensaio da banca e publicação na VPS do Davi
+# Ensaio do painel de compras
 
-## Situação verificada em 06/12/2026
-
-O domínio do QR code abriu a interface de voz do hackathon, com os celulares A e B. O código original usa estado em memória para a voz. O painel desta revisão usa SQLite para contas, sessões, convites, contatos, pedidos, ofertas e aprovação. O deploy da revisão precisa ser executado no gerente do Swarm com acesso à rede easypanel. Uma URL pública da versão antiga não comprova que o painel novo já esteja ali.
+A raiz do domínio é a demo de voz, com os celulares A e B. O painel de compras abre em `/painel`. A voz guarda o
+estado em memória. O painel usa SQLite para contas, sessões, convites, contatos, pedidos, ofertas e aprovação.
 
 ## Ensaio local sem custo de API
 
-Na raiz extraída, com Node 22.13+ (recomendado 22.22 ou posterior), rode `npm run painel`. Não há instalação de pacotes para esse modo. Abra http://127.0.0.1:3100. Na mesma máquina, os dados ficam em dados/campo.sqlite fora do Git. Para a demonstração use só dados fictícios. A versão completa inclui a voz em /voz e requer dependências e credenciais do projeto. O ensaio local exibe um link para a sala no domínio existente.
+Com Node 22.13 ou mais novo, rode `npm run painel`. Esse modo não precisa de pacotes instalados. Abra
+http://127.0.0.1:3100/painel. Os dados ficam em `dados/campo.sqlite`, fora do Git. Use só dados fictícios. A voz
+precisa do app completo (`npm start`), das dependências e das credenciais do projeto.
 
-1. Selecione **Sou produtor** e **Carregar exemplo de diesel**. As duas ofertas têm frete incluído. R$ 13.800 chega após a data máxima. Aprove a de R$ 14.200 e confirme a decisão. Atualize a página e reabra a cotação.
-2. Dentro da cotação, **Buscar para esta cotação** exibe o diretório público da região. Confira a fonte antes de salvar na base. Uma cotação digitada por **Nova cotação** aciona a mesma busca automaticamente. Sem a chave do Brave, a cobertura inicial são duas empresas em municípios de MT. Se não houver resultado, o painel informa isso. Nenhuma empresa é acionada.
-3. Em **Contatos**, cadastre um cliente ou fornecedor ou importe o modelo CSV (até 200 registros por lote, com duplicatas ignoradas). Na versão atual, cada conta possui sua base privada.
-4. **Trocar perfil** funciona apenas na demonstração. A cooperativa vê a contagem de cotações por cooperado, sem o teto e os preços privados. A cooperativa também pode convidar um produtor. Na demo, use um endereço @example.org. Na conta real, o convite de uso único vence em 7 dias e é entregue manualmente pelo operador. **Ativar convite** permite escolher a senha e vincula a conta à cooperativa certa. Não há disparo de e-mail.
-5. **Sair** encerra a sessão. Um novo botão “Sou produtor” abre outra organização fictícia. A limpeza de espaços de demo com mais de 48 h ocorre na criação da próxima demo. Contas reais não são limpas assim. Para repetir o exemplo em uma nova organização, saia e entre novamente pelo botão de demonstração.
+1. Selecione **Sou produtor** e **Carregar exemplo de diesel**. As duas ofertas já incluem o frete. A de R$ 13.800
+   chega depois da data máxima. Aprove a de R$ 14.200 e confirme. Atualize a página e abra a cotação de novo.
+2. Dentro da cotação, **Buscar para esta cotação** mostra o diretório de exemplo da região. As empresas são
+   fictícias. **Nova cotação** dispara a mesma busca sozinha. Sem a chave do Brave, o diretório cobre alguns
+   municípios de MT. Se nada aparecer, o painel avisa. Nenhuma empresa é contatada.
+3. Em **Fornecedores**, o produtor cadastra um fornecedor ou importa o modelo CSV. Até 200 registros por lote; as
+   duplicatas são ignoradas. Em **Clientes**, a cooperativa faz o mesmo com os seus clientes, os produtores. Cada
+   conta tem a sua base privada.
+4. **Trocar perfil** só existe na demonstração. A cooperativa vê quantas cotações cada cooperado abriu, sem o teto
+   e sem os preços. Ela também convida produtores. Na demo, use um endereço @example.org. Numa conta real, o
+   convite vale uma vez, vence em 7 dias e é entregue em mãos, sem e-mail. Em **Ativar convite**, o produtor
+   escolhe a senha e a conta fica ligada à cooperativa.
+5. **Sair** encerra a sessão. Clicar de novo em **Sou produtor** abre outra organização fictícia. Os espaços de
+   demo com mais de 48 h são apagados na criação da demo seguinte. Contas reais não são apagadas.
 
-## Instalação sem trocar a URL
+## Conta real de cooperativa
 
-- Pré-requisitos na VPS existente: gerente do Swarm com Docker e rede easypanel, rota Traefik original, o arquivo de ambiente de voz já em /root/desenrola/app.env e espaço para uma imagem adicional. Confirme espaço com `df -h` e `docker system df`. Não remova o contêiner da apresentação para liberar espaço. Se faltar disco, use o ensaio local até ter capacidade.
-- A partir do pacote da revisão extraído na VPS, execute `bash scripts/publicar-na-vps.sh`. Ele constrói a imagem, roda os testes do painel numa base temporária, sobe um serviço candidato, verifica /voz, o HTML, a API e o banco, guarda a rota anterior e só então troca o destino HTTPS. Se o teste público falhar, restaura a rota. Mantém o serviço anterior para reversão. Não precisa copiar as chaves para o pacote. Para ampliar a busca ao vivo, configurar BRAVE_SEARCH_API_KEY no ambiente do serviço. Sem ela, a busca regional segue funcional. A faixa de API pode ser limitada na conta do provedor.
-- No primeiro deploy, a versão nova usa uma única réplica e volume nomeado desenrola_campo no mesmo nó da VPS. O serviço de voz do hackathon mantém estado global e dados fictícios. O SQLite local não atende múltiplas réplicas distribuídas. Antes de dados reais, definir backup externo, restauração testada, procedimentos de convite expirado/recuperação de senha, retenção de cadastros e revisão de privacidade.
-- Conta real de cooperativa: no diretório da aplicação com CAMPO_DB apontando para o volume publicado, executar `node scripts/criar-cooperativa.mjs 'Nome da cooperativa' 'compras@cooperativa.example'`, fornecendo a senha por stdin (não registrá-la no histórico). Na VPS, executar dentro do contêiner candidato com `docker exec -i`, alimentando stdin a partir de segredo local protegido. Não existe senha pública padrão. Desabilite contas de demonstração com CAMPO_DEMO=0 no ambiente quando forem desnecessárias.
-- Verificação após publicação: abrir no celular e desktop, entrar em organização de teste, criar cotação e contato, atualizar a página, trocar de perfil. Reiniciar **o candidato** em janela combinada e repetir login de uma conta de teste para validar o volume. Confirmar a restauração de backup separadamente. A opção de rollback impressa pelo script apenas troca a rota; preserva o banco.
-- Se a rede do jantar cair, iniciar o painel local previamente ensaiado. Para um dispositivo sem Node, usar a visita guiada HTML incluída no kit de apresentação. Ela reproduz estados fictícios e não se conecta ao banco nem faz chamadas.
+Com `CAMPO_DB` apontando para o banco, rode `node scripts/criar-cooperativa.mjs 'Nome' 'compras@cooperativa.example'`
+e passe a senha pelo stdin, para ela não ir para o histórico do terminal. Não existe senha padrão. Para desligar as
+contas de demonstração, use `CAMPO_DEMO=0`.
 
-## Ensaios automatizados
+## Na VPS
 
-`npm run test:painel` roda testes da API com arquivos SQLite temporários, sem credenciais ou rede. A suíte cobre criação dos dois perfis, controle de acesso, importação e deduplicação, isolamento de contas, descoberta, aprovação, login e persistência em outro processo. O teste da busca web usa uma resposta controlada. O teste não reproduz uma chamada PSTN/SIP, nem mede a economia de um produtor. O build completo permanece `npm ci && npm run build`.
+O `scripts/deploy-vps.sh` monta o volume `desenrola_campo` em `/data` e grava o banco em `/data/campo.sqlite`. Assim
+o banco sobrevive a cada deploy. O SQLite pede uma réplica só. Antes de usar dados reais, falta definir backup,
+restauração testada, recuperação de senha e retenção dos cadastros.
 
-## Checklist da véspera
+## Testes automáticos
 
-Carregar os arquivos de apoio em dois dispositivos. Ensaiar o clique de confirmação, preparar fones, conferir microfone e créditos se houver demo de voz. Não gravar conversa de convidado nem fazer contato externo durante a apresentação. Nenhuma inspeção visual em aparelho físico ou implantação remota é presumida apenas por passar a suíte.
+`npm run test:painel` testa a API com bancos SQLite temporários, sem credenciais e sem rede. Cobre:
+
+- os dois perfis e o controle de acesso;
+- a base de cada perfil: clientes da cooperativa e fornecedores do produtor;
+- a importação e a remoção de duplicatas;
+- o isolamento entre contas;
+- a busca;
+- a aprovação, o login e a persistência em outro processo.
+
+`node scripts/painel-browser.mjs`, com o app no ar, percorre os dois perfis no navegador a 390 e a 1440 px.
