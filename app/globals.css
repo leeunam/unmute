@@ -475,7 +475,10 @@
     padding: 5px;
     box-shadow: var(--shadow-pop);
   }
+  /* A grade fica aqui, e não numa classe do Tailwind: a utilidade venceria a troca para flex das telas estreitas. */
   .historia-indicador ol {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     margin: 0;
     padding: 0;
     list-style: none;
@@ -522,9 +525,9 @@
       background-color var(--dur-ui) var(--ease-micro),
       color var(--dur-ui) var(--ease-micro);
   }
-  /* Telas muito estreitas (320 px): só o tempo atual mostra o nome; os outros ficam com o número. O nome
-     continua lá para leitor de tela. */
-  @media (max-width: 359px) {
+  /* Telas estreitas (até 379 px, onde «Ele negocia» já não cabe num terço): só o tempo atual mostra o nome; os
+     outros ficam com o número. O nome continua lá para leitor de tela. */
+  @media (max-width: 379px) {
     .historia-indicador ol {
       display: flex;
     }

@@ -290,7 +290,7 @@ const PASSO_NA_TELA = (n: number, j: number) => (n === 1 ? 0 : -25 + (j * 65) / 
 function Indicador({ tempo, passo, onIr }: { tempo: number; passo: number; onIr: (t: number) => void }) {
   return (
     <nav aria-label="Os três tempos" className="historia-indicador">
-      <ol className="grid grid-cols-3">
+      <ol>
         {TEMPOS.map((t, i) => (
           <li key={t.curto}>
             <button
