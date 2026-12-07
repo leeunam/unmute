@@ -35,12 +35,12 @@ Em volta disso, quem manda na ligação é o código (`lib/negociacao.ts`), não
 - **A despedida também é do código:** "vou passar pro produtor e, se ele aprovar, eu retorno". O agente nunca fecha
   negócio.
 - **O negociador lembra o último preço pago a esse fornecedor.** Quando a ligação começa, `ligarPara()`
-  (`lib/compra.ts`) busca no SQLite a última compra do produtor com aquele fornecedor, daquele produto, e o contexto
-  recebe uma linha com o preço e a data. Se o fornecedor pede mais do que isso, o código responde, como nas outras
+  (`lib/compra.ts`) busca no SQLite a última compra do produtor com aquele fornecedor, daquele produto. O contexto
+  do modelo só sabe que ela existe, sem o valor nem a data: quem fala o preço antigo é o código. Se o fornecedor pede mais do que isso, o código responde, como nas outras
   táticas: "Da última vez o senhor fez cinco e oitenta e nove o litro, em outubro. Consegue chegar perto disso?". Sai
   no máximo uma vez por ligação, conta como uma das duas tentativas de melhorar o preço e não sai se ele já disse que
-  não baixa. Fornecedor sem histórico negocia como antes. Se o preço antigo coincidir com uma forma do teto, ele nem
-  entra no contexto.
+  não baixa. Fornecedor sem histórico negocia como antes. Se o preço antigo não estiver abaixo da meta (90% do teto
+  por unidade), ele não é lembrado: perto do teto, a lembrança puxaria o preço para cima.
 
 ## Como rodar
 

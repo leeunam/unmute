@@ -187,15 +187,16 @@ export function despedida(l: Ligacao) {
 // ---------- o que entra no contexto do modelo (allowlist, sem teto) ----------
 
 const reais = (n: number) => `R$ ${n.toFixed(2).replace(".", ",")}`;
-const dataCurta = (iso: string) => iso.split("-").reverse().join("/");
 
+// Sem o valor nem a data: quem fala o preço antigo é o código (lembrarUltimaCompra). Se o fornecedor perguntar
+// "quanto o senhor pagou da última vez?", o modelo não tem o número para citar (nem para errar).
 function linhaUltimaCompra(l: Ligacao) {
-  const u = l.ultima_compra!;
   return (
-    `ÚLTIMA COMPRA DO PRODUTOR COM ESTE FORNECEDOR: ${reais(u.unitario)} por ${singular(l.pedido.unidade)}, em ${dataCurta(u.data)}. ` +
+    "ÚLTIMA COMPRA: o sistema sabe quanto o produtor pagou a este fornecedor da última vez. " +
     (l.usou_ultima_compra
       ? "O sistema já lembrou o fornecedor disso: não repita."
-      : "Se o preço dele vier acima, o sistema lembra disso por você: não cite por conta própria.")
+      : "Se o preço dele vier acima, o sistema lembra disso por você.") +
+    " Nunca diga valor de compra anterior. Se perguntarem, diga que confirma com o produtor."
   );
 }
 

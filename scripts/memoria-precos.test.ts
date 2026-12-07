@@ -98,10 +98,13 @@ test("fornecedor sem histórico: a negociação segue igual a antes", () => {
   assert.match(r.fala, /É um pedido de dois mil litros/);
 });
 
-test("o contexto recebe o último preço e a data, e nunca o teto", () => {
+test("o contexto sabe que há última compra, mas sem o valor nem a data, e nunca o teto", () => {
   const l = ligar(A_589);
   const contexto = PROMPT_NEGOCIADOR + contextoNegociador(l);
-  assert.match(contexto, /ÚLTIMA COMPRA DO PRODUTOR COM ESTE FORNECEDOR: R\$ 5,89 por litro, em 28\/10\/2026\./);
+  assert.match(contexto, /ÚLTIMA COMPRA: o sistema sabe quanto o produtor pagou/);
+  assert.match(contexto, /Nunca diga valor de compra anterior/);
+  // Quem fala o preço antigo é o código: o modelo não recebe o número para citar.
+  for (const forma of ["5,89", "5.89", "cinco e oitenta e nove", "28/10"]) assert.ok(!contexto.toLowerCase().includes(forma), forma);
   for (const forma of formasDoTeto(l)) assert.ok(!contexto.toLowerCase().includes(forma), forma);
   preco(l, "Seis e dez o litro.", 6.1);
   assert.match(contextoNegociador(l), /já lembrou o fornecedor disso: não repita/);
