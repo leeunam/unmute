@@ -27,6 +27,7 @@ import {
   UsersThree,
 } from "@phosphor-icons/react/dist/ssr";
 import type { IconProps } from "@phosphor-icons/react";
+import { Bebas_Neue } from "next/font/google";
 import { buttonVariants } from "@/components/ui/button";
 import { DemoConversa } from "@/components/landing/demo-conversa";
 import { Grama } from "@/components/landing/grama";
@@ -35,6 +36,9 @@ import { CAPACIDADES } from "@/lib/capacidades";
 import { cn } from "@/lib/utils";
 
 type Icone = ComponentType<IconProps>;
+
+// A letra dos títulos do deck. Carregada aqui, e não no layout: /voz, /fornecedor e o painel não a baixam.
+const bebas = Bebas_Neue({ subsets: ["latin"], weight: "400", variable: "--font-bebas" });
 
 const REPO = "https://github.com/leeunam/unmute";
 const POST = "https://newhack.vc/blog/quando-a-voz-encontra-um-problema-real-unmute";
@@ -232,7 +236,7 @@ const CAMINHOS: { titulo: string; texto: string; icone: Icone; links: { href: st
 
 export default function Landing() {
   return (
-    <main className="tela overflow-x-clip bg-[#fbfcfa] text-tinta">
+    <main className={`${bebas.variable} tela overflow-x-clip bg-[#fbfcfa] text-tinta`}>
       {/* Topo: o painel escuro com o campo ao fundo, a frase, a demo a um clique e a conversa tocando. */}
       <div className="p-2 sm:p-3">
         <header className="lavoura relative isolate overflow-hidden rounded-[24px] text-white sm:rounded-[32px]">
