@@ -63,8 +63,9 @@ const LIGACAO: { quem: "agente" | "fornecedor"; texto: string; passo: number }[]
     passo: 5,
     texto: "Sete reais e trinta o litro, anotado. Da última vez o senhor fez cinco e oitenta e nove o litro. Consegue chegar perto disso?",
   },
-  { quem: "fornecedor", passo: 6, texto: "Cinco e oitenta e nove não dá. Faço sete e dez." },
-  { quem: "agente", passo: 6, texto: "Sete reais e dez o litro, anotado." },
+  // "Não consigo" casa com RECUSOU_BAIXAR: o código não insiste e pergunta o que falta, a entrega.
+  { quem: "fornecedor", passo: 6, texto: "Cinco e oitenta e nove não consigo. Faço sete e dez." },
+  { quem: "agente", passo: 6, texto: "Sete reais e dez o litro, anotado. E pra entregar, qual dia o senhor garante?" },
   { quem: "fornecedor", passo: 7, texto: "Entrego na quarta, o frete é por minha conta, e é no pix." },
 ];
 
