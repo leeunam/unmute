@@ -723,6 +723,16 @@ async function act(t) {
   }
 }
 const escText = (s) => String(s);
+// O Excel em português salva "CSV (separado por vírgulas)" em Windows-1252, não em UTF-8: lido como UTF-8,
+// "São José" virava "S�o Jos�". Tenta UTF-8 estrito e, se não for, lê como Windows-1252.
+async function textoDoArquivo(arquivo) {
+  const bytes = await arquivo.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
 function csv(str) {
   str = str.replace(/^\uFEFF/, "");
   const delim = str.split(/\r?\n/, 1)[0].includes(";") ? ";" : ",";
@@ -783,7 +793,7 @@ async function submit(f) {
   if (a === "contato" || a === "importar") {
     if (a === "importar" && v.arquivo.size > 90000)
       throw Error("Arquivo muito grande. Divida em lotes de até 200 contatos.");
-    const itens = a === "contato" ? [v] : csv(await v.arquivo.text());
+    const itens = a === "contato" ? [v] : csv(await textoDoArquivo(v.arquivo));
     const r = await api({ acao: "contatos", itens });
     await refresh();
     say(`${r.qtd} cadastro(s) incluído(s). ${itens.length - r.qtd} duplicata(s).`);
