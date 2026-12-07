@@ -734,15 +734,36 @@ async function textoDoArquivo(arquivo) {
     return new TextDecoder("windows-1252").decode(bytes);
   }
 }
+// Cabeçalho do modelo, aceito do jeito que as planilhas costumam escrever ("Nome;Cidade;UF;Telefone").
+const COLUNA = {
+  nome: "nome",
+  cidade: "cidade",
+  municipio: "cidade",
+  uf: "uf",
+  estado: "uf",
+  canal: "canal",
+  telefone: "canal",
+  email: "canal",
+  "e-mail": "canal",
+  contato: "canal",
+  "telefone ou e-mail": "canal",
+  tipo: "tipo",
+};
+const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+const CAMPO = { nome: ["o nome", 100], cidade: ["a cidade", 70], canal: ["o telefone ou e-mail", 160] };
+// Tudo ou nada: com qualquer linha errada, nada entra, e a mensagem diz a linha e o campo.
 function csv(str) {
   str = str.replace(/^\uFEFF/, "");
   const delim = str.split(/\r?\n/, 1)[0].includes(";") ? ";" : ",";
   let rows = [],
     row = [],
     v = "",
-    quoted = false;
+    quoted = false,
+    linha = 1,
+    inicio = 1;
   for (let i = 0; i < str.length; i++) {
     const c = str[i];
+    if (c === "\n") linha++;
     if (c === '"') {
       if (quoted && str[i + 1] === '"') {
         v += '"';
@@ -753,23 +774,44 @@ function csv(str) {
       v = "";
     } else if (c === "\n" && !quoted) {
       row.push(v.trim());
-      rows.push(row);
+      rows.push(Object.assign(row, { linha: inicio }));
       row = [];
       v = "";
+      inicio = linha;
     } else v += c;
   }
-  if (quoted) throw Error("Confira as aspas do CSV.");
+  if (quoted) throw Error(`Linha ${inicio}: uma aspa abre e não fecha. Confira as aspas do CSV.`);
   row.push(v.trim());
-  rows.push(row);
+  rows.push(Object.assign(row, { linha: inicio }));
   rows = rows.filter((r) => r.some(Boolean));
-  const keys = rows.shift() || [];
-  // O tipo vem do perfil; a coluna "tipo" dos arquivos antigos é aceita e o servidor confere.
-  const cols = keys.join(",");
-  if (
-    !["nome,cidade,uf,canal", "tipo,nome,cidade,uf,canal"].includes(cols) ||
-    rows.some((r) => r.length !== keys.length)
-  )
-    throw Error("Confira o cabeçalho e as colunas do modelo: nome, cidade, uf, canal.");
+  const cab = rows.shift() || [];
+  const keys = cab.map((k) => COLUNA[semAcento(k)]);
+  const faltam = ["nome", "cidade", "uf", "canal"].filter((k) => !keys.includes(k));
+  if (faltam.length || keys.some((k) => !k))
+    throw Error(
+      `Confira o cabeçalho (linha ${cab.linha ?? 1}): o modelo tem as colunas nome, cidade, uf e canal` +
+        (faltam.length ? `; falta ${faltam.join(", ")}.` : `; «${cab[keys.indexOf(undefined)]}» não é uma delas.`),
+    );
+  const erros = [];
+  for (const r of rows) {
+    if (r.length !== keys.length) {
+      erros.push(
+        `Linha ${r.linha}: ${r.length} ${r.length === 1 ? "coluna" : "colunas"} em vez de ${keys.length}. Confira se há um Enter ou um «${delim}» a mais dentro de um campo.`,
+      );
+      continue;
+    }
+    const x = Object.fromEntries(keys.map((k, i) => [k, r[i]]));
+    for (const [k, [nome, max]] of Object.entries(CAMPO)) {
+      if (!x[k]) erros.push(`Linha ${r.linha}: falta ${nome}.`);
+      else if (x[k].length > max) erros.push(`Linha ${r.linha}: ${nome} passa de ${max} caracteres.`);
+    }
+    if (!x.uf) erros.push(`Linha ${r.linha}: falta a UF.`);
+    else if (!states.includes(x.uf.toUpperCase())) erros.push(`Linha ${r.linha}: a UF «${x.uf}» não existe.`);
+  }
+  if (erros.length)
+    throw Error(
+      `Nada foi importado. ${erros.slice(0, 3).join(" ")}${erros.length > 3 ? ` E mais ${erros.length - 3} ${erros.length - 3 === 1 ? "erro" : "erros"}.` : ""}`,
+    );
   return rows.map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i]])));
 }
 async function submit(f) {
