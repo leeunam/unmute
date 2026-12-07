@@ -222,4 +222,26 @@ await test("origem externa recusada e custeio da demo desligável", async () => 
   process.env.CAMPO_DEMO = "0";
   assert.equal((await call({ acao: "demo" })).s, 403);
 });
+await test("importação CSV: com Telefone e E-mail preenchidos, o canal é o telefone em qualquer ordem", async () => {
+  // csv() vive no painel do navegador (public/painel/painel.js, um módulo sem export): o teste pega o trecho dele.
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../public/painel/painel.js", import.meta.url), "utf8");
+  const trecho = src.slice(src.indexOf("const COLUNA = {"), src.indexOf("async function submit"));
+  const csv = new Function(`${src.match(/^const states = .*$/m)[0]}\n${trecho}\nreturn csv;`)();
+  const tel = "(65) 9 9988-7766",
+    email = "jo@example.com";
+  for (const cab of ["Nome;Cidade;UF;Telefone;E-mail", "Nome;Cidade;UF;E-mail;Telefone"]) {
+    const valor = (k) => (k === "Telefone" ? tel : email);
+    const [, , , a, b] = cab.split(";");
+    const linhas = csv(`${cab}\nJô;Sorriso;MT;${valor(a)};${valor(b)}\nSó e-mail;Sorriso;MT;${a === "E-mail" ? email : ""};${b === "E-mail" ? email : ""}\n`);
+    assert.equal(linhas[0].canal, tel, cab);
+    assert.equal(linhas[1].canal, email, cab);
+  }
+  const arquivo = (n) => readFileSync(new URL(`./pior-caso/csv/${n}`, import.meta.url), "utf8");
+  assert.equal(csv(arquivo("6-excel-colunas-vazias.csv")).length, 3);
+  assert.deepEqual(
+    csv(arquivo("7-telefone-e-email.csv")).map((x) => x.canal),
+    ["(66) 3386-1200 ramal 214", "financeiro.fazendasantaluzia@example.com", tel],
+  );
+});
 rmSync(dir, { recursive: true, force: true });
