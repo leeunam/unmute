@@ -1,0 +1,170 @@
+// A compra por voz no mesmo SQLite do painel. lib/compra.ts decide (estado, comparação, frase); aqui só grava e lê.
+// A voz é uma sala única de demonstração: ela compra para um produtor fixo, de uma organização fixa (demo=2),
+// que a limpeza das demonstrações (demo=1, 2 dias) não apaga. Valores em centavos, como o resto do painel.
+import { one, all, run, tx, criarOrg } from "./store.mjs";
+
+// Cadastro do produtor da demo (como o PERFIL de lib/tarefa.ts): o painel precisa de cidade e UF.
+export const PERFIL_VOZ = { cooperativa: "Cooperativa Horizonte", cidade: "Sorriso", uf: "MT" };
+const ABERTOS = ["CRIADA", "LIGANDO_A", "LIGANDO_B", "OFERTAS_COLETADAS", "AGUARDANDO_APROVACAO"];
+const DECIDINDO = ["OFERTAS_COLETADAS", "AGUARDANDO_APROVACAO"];
+const cent = (x) => (x === undefined || x === null ? null : Math.round(x * 100));
+
+export function orgVoz() {
+  const o = one("SELECT id FROM org WHERE demo=2 ORDER BY id LIMIT 1");
+  if (o) return o.id;
+  const coop = criarOrg(PERFIL_VOZ.cooperativa, null, null, 2);
+  return one("SELECT org FROM conta WHERE id=?", coop).org;
+}
+
+/** A conta da organização da voz com esse papel (o produtor "Fazenda Ipê" ou a cooperativa). */
+export function contaVoz(papel = "produtor") {
+  return one("SELECT id FROM conta WHERE org=? AND papel=? ORDER BY id LIMIT 1", orgVoz(), papel).id;
+}
+
+function contatoVoz(dono, nome) {
+  run(
+    "INSERT INTO contato(dono,tipo,nome,cidade,uf,canal,fonte) VALUES(?,'fornecedor',?,?,?,'Telefone simulado da demonstração','') ON CONFLICT(dono,tipo,nome,cidade,uf) DO NOTHING",
+    dono,
+    nome,
+    PERFIL_VOZ.cidade,
+    PERFIL_VOZ.uf,
+  );
+  return one(
+    "SELECT id FROM contato WHERE dono=? AND tipo='fornecedor' AND nome=? AND cidade=? AND uf=?",
+    dono,
+    nome,
+    PERFIL_VOZ.cidade,
+    PERFIL_VOZ.uf,
+  ).id;
+}
+
+const marco = (estado) => ({ estado, em: Date.now() });
+
+/** A tarefa de voz completa vira um pedido do produtor fixo. teto em reais. */
+export function abrirPedidoVoz(t) {
+  const dono = contaVoz();
+  return Number(
+    run(
+      "INSERT INTO pedido(dono,produto,quant,unidade,cidade,uf,prazo,teto,criado,origem,estado,historico) VALUES(?,?,?,?,?,?,?,?,?,'voz','CRIADA',?)",
+      dono,
+      t.produto,
+      t.quantidade,
+      t.unidade,
+      PERFIL_VOZ.cidade,
+      PERFIL_VOZ.uf,
+      t.prazo,
+      cent(t.teto),
+      Date.now(),
+      JSON.stringify([marco("CRIADA")]),
+    ).lastInsertRowid,
+  );
+}
+
+/** O produtor corrigiu a tarefa antes das ligações: o mesmo pedido muda. */
+export function corrigirPedidoVoz(id, t) {
+  run(
+    "UPDATE pedido SET produto=?,quant=?,unidade=?,prazo=?,teto=? WHERE id=? AND origem='voz' AND estado='CRIADA'",
+    t.produto,
+    t.quantidade,
+    t.unidade,
+    t.prazo,
+    cent(t.teto),
+    id,
+  );
+}
+
+/** O pedido de voz com as propostas, na ordem em que os fornecedores foram chamados. */
+export function pedidoVoz(id) {
+  const p = one("SELECT * FROM pedido WHERE id=? AND origem='voz'", id);
+  if (!p) return undefined;
+  return { ...p, ofertas: ofertasVoz(id) };
+}
+const ofertasVoz = (id) =>
+  all("SELECT o.*,c.nome FROM oferta o JOIN contato c ON c.id=o.contato WHERE o.pedido=? ORDER BY o.id", id);
+
+export function mudarEstadoVoz(id, estado) {
+  tx(() => {
+    const p = one("SELECT historico FROM pedido WHERE id=?", id);
+    if (!p) return;
+    const h = JSON.parse(p.historico || "[]");
+    h.push(marco(estado));
+    run("UPDATE pedido SET estado=?,historico=? WHERE id=?", estado, JSON.stringify(h), id);
+  });
+}
+
+/** Uma ligação (do primeiro toque ao fim) é uma proposta do pedido. Valores em reais. */
+export function gravarPropostaVoz(id, nome, x) {
+  const p = one("SELECT dono FROM pedido WHERE id=? AND origem='voz'", id);
+  if (!p) return;
+  run(
+    `INSERT INTO oferta(pedido,contato,total,entrega,pagamento,unitario,frete,dentro_teto,status,motivo) VALUES(?,?,?,?,?,?,?,?,?,?)
+     ON CONFLICT(pedido,contato) DO UPDATE SET total=excluded.total,entrega=excluded.entrega,pagamento=excluded.pagamento,
+     unitario=excluded.unitario,frete=excluded.frete,dentro_teto=excluded.dentro_teto,status=excluded.status,motivo=excluded.motivo`,
+    id,
+    contatoVoz(p.dono, nome),
+    cent(x.total),
+    x.entrega ?? null,
+    x.pagamento ?? null,
+    cent(x.unitario),
+    x.frete ?? null,
+    x.dentro_teto === undefined || x.dentro_teto === null ? null : x.dentro_teto ? 1 : 0,
+    x.status ?? null,
+    x.motivo ?? null,
+  );
+}
+
+/** A comparação do código: as marcas de cada proposta e a frase da recomendação. */
+export function gravarComparacaoVoz(id, frase, avaliadas) {
+  tx(() => {
+    const p = one("SELECT dono FROM pedido WHERE id=? AND origem='voz'", id);
+    if (!p) return;
+    for (const a of avaliadas)
+      run(
+        "UPDATE oferta SET marcas=?,motivo=? WHERE pedido=? AND contato=?",
+        a.marcas.join(","),
+        a.motivo ?? null,
+        id,
+        contatoVoz(p.dono, a.nome),
+      );
+    run("UPDATE pedido SET frase=? WHERE id=?", frase, id);
+  });
+}
+
+/**
+ * Só o produtor fecha, pela voz ("fecha") ou pelo botão Aprovar do painel: os dois passam por aqui.
+ * Só com a compra esperando decisão e uma proposta completa que a comparação não descartou.
+ */
+export function fecharPedidoVoz(id, ofertaId) {
+  return tx(() => {
+    const p = one("SELECT * FROM pedido WHERE id=? AND origem='voz'", id);
+    if (!p) return { ok: false, erro: "Cotação não encontrada." };
+    if (!DECIDINDO.includes(p.estado)) return { ok: false, erro: `Nada para aprovar: a compra está em ${p.estado}.` };
+    const o = one("SELECT * FROM oferta WHERE id=? AND pedido=?", ofertaId, id);
+    if (!o) return { ok: false, erro: "Proposta desconhecida." };
+    // marcas NULL: a comparação ainda não rodou. "" é válida sem ser a recomendada.
+    const marcas = (o.marcas ?? "x").split(",").filter(Boolean);
+    const incompleta = o.total === null || o.entrega === null || o.pagamento === null;
+    if (incompleta || o.motivo || marcas.some((m) => m !== "recomendada"))
+      return { ok: false, erro: `Proposta descartada: ${o.motivo || "incompleta"}.` };
+    const h = JSON.parse(p.historico || "[]");
+    h.push(marco("FECHADA"));
+    run("UPDATE pedido SET aprovada=?,estado='FECHADA',historico=? WHERE id=?", o.id, JSON.stringify(h), id);
+    return { ok: true };
+  });
+}
+
+/**
+ * Depois de um restart, a compra que esperava o "fecha" continua: a comparação e a frase estão aqui, e a volta
+ * ao produtor não precisa das ligações. Uma compra que estava no meio das ligações não volta (o agente caiu).
+ */
+export function pedidoVozPendente() {
+  return one(
+    "SELECT id FROM pedido WHERE origem='voz' AND estado IN ('OFERTAS_COLETADAS','AGUARDANDO_APROVACAO') ORDER BY id DESC LIMIT 1",
+  )?.id;
+}
+
+/** Uma sessão de voz nova começou: a compra que ficou no meio não espera mais decisão. */
+export function interromperPedidoVoz(id) {
+  const p = one("SELECT estado FROM pedido WHERE id=? AND origem='voz'", id);
+  if (p && ABERTOS.includes(p.estado)) mudarEstadoVoz(id, "CANCELADA");
+}

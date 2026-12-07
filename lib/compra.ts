@@ -6,9 +6,27 @@
 // OFERTAS_COLETADAS: a comparação está pronta e a tela do produtor toca.
 // AGUARDANDO_APROVACAO: o produtor atendeu e ouviu a recomendação.
 // avancar() é idempotente e roda a cada consulta das telas e no fim de cada turno do negociador.
+//
+// O estado da compra mora no SQLite do painel (portal/voz.mjs): é a mesma cotação que o /painel mostra, e o
+// "fecha" por voz e o botão Aprovar gravam a mesma linha. A ligação em andamento (conversa, táticas) continua em
+// memória: ela não sobrevive a um restart de qualquer jeito, porque o agente da Agora cai junto.
+import {
+  abrirPedidoVoz,
+  corrigirPedidoVoz,
+  fecharPedidoVoz,
+  gravarComparacaoVoz,
+  gravarPropostaVoz,
+  interromperPedidoVoz,
+  mudarEstadoVoz,
+  pedidoVoz,
+  pedidoVozPendente,
+  type PedidoVozRow,
+  type PropostaVoz,
+  type TarefaVoz,
+} from "../portal/voz.mjs";
 import { FORNECEDORES } from "./fornecedores";
 import { ligacao, novaLigacao, reaisFalado, resetarLigacoes, visaoProdutor, type Ligacao, type Oferta } from "./negociacao";
-import { porExtenso } from "./tarefa";
+import { estado as estadoTarefa, porExtenso } from "./tarefa";
 
 export type EstadoCompra =
   | "CRIADA"
@@ -40,26 +58,118 @@ export type EntradaComparacao = {
   status: string;
 };
 
+type Marco = { estado: EstadoCompra; em: number };
 type Compra = {
+  pedido?: number; // id do pedido no SQLite do painel
   estado: EstadoCompra;
-  historico: { estado: EstadoCompra; em: number }[];
+  historico: Marco[];
   comparacao?: Comparacao;
   frase?: string;
   fechada_com?: string;
 };
 
-const g = globalThis as unknown as { __compra?: Compra };
-export function compra(): Compra {
-  return (g.__compra ??= { estado: "CRIADA", historico: [{ estado: "CRIADA", em: Date.now() }] });
+// Em memória fica só qual pedido é o desta sessão de voz (e o estado antes de existir pedido).
+// `gravado`: a última proposta escrita de cada ligação, para não regravar a cada consulta.
+type Sessao = { pedido?: number; antes: Marco[]; gravado: Record<string, string> };
+const g = globalThis as unknown as { __compra?: Sessao };
+const nova = (pedido?: number): Sessao => ({ pedido, antes: [{ estado: "CRIADA", em: Date.now() }], gravado: {} });
+// Primeira consulta depois de um restart: retoma a compra que esperava o "fecha", se houver.
+const sessao = () => (g.__compra ??= nova(pedidoVozPendente()));
+
+const idDoNome = (nome: string) => FORNECEDORES.find((f) => f.nome === nome)?.id ?? nome;
+const reais = (c: number | null) => (c === null ? undefined : c / 100);
+
+/** A linha do SQLite no formato que a voz usa. */
+function daLinha(p: PedidoVozRow): Compra {
+  const comparadas = p.ofertas.filter((o) => o.marcas !== null);
+  const avaliadas: Avaliada[] = comparadas.map((o) => ({
+    id: idDoNome(o.nome),
+    nome: o.nome,
+    total: reais(o.total),
+    prazo: o.entrega ?? undefined,
+    marcas: (o.marcas ?? "").split(",").filter(Boolean) as Marca[],
+    motivo: o.motivo ?? undefined,
+  }));
+  const fechada = p.ofertas.find((o) => o.id === p.aprovada);
+  return {
+    pedido: p.id,
+    estado: p.estado as EstadoCompra,
+    historico: JSON.parse(p.historico ?? "[]"),
+    comparacao: comparadas.length
+      ? { recomendada: avaliadas.find((a) => a.marcas.includes("recomendada"))?.id, avaliadas }
+      : undefined,
+    frase: p.frase ?? undefined,
+    fechada_com: fechada ? idDoNome(fechada.nome) : undefined,
+  };
 }
+
+export function compra(): Compra {
+  const s = sessao();
+  const p = s.pedido !== undefined ? pedidoVoz(s.pedido) : undefined;
+  if (p) return daLinha(p);
+  return { estado: s.antes.at(-1)!.estado, historico: s.antes };
+}
+
+/** Sessão de voz nova: a compra anterior fica no painel (cancelada, se ficou no meio). */
 export function resetarCompra() {
-  g.__compra = undefined;
+  const s = sessao();
+  if (s.pedido !== undefined) interromperPedidoVoz(s.pedido);
+  g.__compra = nova();
   resetarLigacoes();
 }
 function mudar(estado: EstadoCompra) {
-  const c = compra();
-  c.estado = estado;
-  c.historico.push({ estado, em: Date.now() });
+  const s = sessao();
+  if (s.pedido !== undefined) mudarEstadoVoz(s.pedido, estado);
+  else s.antes.push({ estado, em: Date.now() });
+}
+
+function abrirOuCorrigir(t: TarefaVoz) {
+  const s = sessao();
+  if (s.pedido === undefined) s.pedido = abrirPedidoVoz(t);
+  else corrigirPedidoVoz(s.pedido, t);
+  return s.pedido;
+}
+
+/**
+ * A tarefa de voz ficou completa: vira (ou corrige) o pedido no painel. Idempotente.
+ * Quem decide que está completa é lib/tarefa.ts; aqui só se copia.
+ */
+export function pedidoDaTarefa() {
+  const t = estadoTarefa();
+  if (!t.completa) return undefined;
+  const x = t.tarefa;
+  return abrirOuCorrigir({ produto: x.produto!, quantidade: x.quantidade!, unidade: x.unidade!, prazo: x.prazo_entrega!, teto: x.teto_total! });
+}
+
+/** O que o painel mostra de cada ligação: a oferta até aqui, com a marca de dentro ou acima do teto. */
+function proposta(l: Ligacao): PropostaVoz {
+  const o = l.oferta;
+  const frete = o.frete ?? (o.frete_valor === undefined ? undefined : o.frete_valor === 0 ? "por conta do fornecedor" : `R$ ${o.frete_valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`);
+  return {
+    total: o.total_com_frete,
+    entrega: o.prazo_entrega,
+    pagamento: o.pagamento,
+    unitario: o.preco_unitario,
+    frete,
+    dentro_teto: visaoProdutor(l).dentro_do_teto,
+    status: l.status,
+    motivo: l.indisponivel?.motivo,
+  };
+}
+
+/** Grava no painel as ligações que mudaram desde a última vez (registrar_oferta, atendeu, encerrou). */
+export function gravarLigacoes() {
+  const s = sessao();
+  if (s.pedido === undefined) return;
+  for (const f of FORNECEDORES) {
+    const l = ligacao(f.id);
+    if (!l) continue;
+    const p = proposta(l);
+    const json = JSON.stringify(p);
+    if (s.gravado[f.id] === json) continue;
+    gravarPropostaVoz(s.pedido, f.nome, p);
+    s.gravado[f.id] = json;
+  }
 }
 
 const letra = (id: string) => id.toUpperCase();
@@ -144,8 +254,14 @@ const terminou = (l?: Ligacao) => !!l && (l.status === "encerrada" || l.status =
 export function iniciarLigacoes() {
   const c = compra();
   if (c.estado !== "CRIADA") return { ok: false, erro: `A compra já está em ${c.estado}.` };
-  novaLigacao(FORNECEDORES[0].id, "tocando");
+  pedidoDaTarefa();
+  const l = novaLigacao(FORNECEDORES[0].id, "tocando");
+  // Pelo botão de reserva, sem tarefa completa, a ligação usa o pedido de exemplo: ele também vira cotação.
+  const p = l.pedido;
+  if (sessao().pedido === undefined)
+    abrirOuCorrigir({ produto: p.produto, quantidade: p.quantidade, unidade: p.unidade, prazo: p.prazo_entrega, teto: l.privado.teto_total });
   mudar(ligandoPara(FORNECEDORES[0].id));
+  gravarLigacoes();
   return { ok: true };
 }
 
@@ -153,20 +269,28 @@ export function iniciarLigacoes() {
 export function avancar() {
   const c = compra();
   const i = FORNECEDORES.findIndex((f) => c.estado === ligandoPara(f.id));
-  if (i < 0 || !terminou(ligacao(FORNECEDORES[i].id))) return;
+  if (i < 0) return;
+  // Só durante as ligações: depois da comparação as propostas do painel ficam como foram comparadas.
+  gravarLigacoes();
+  if (!terminou(ligacao(FORNECEDORES[i].id))) return;
   const proximo = FORNECEDORES[i + 1];
   if (proximo) {
     novaLigacao(proximo.id, "tocando");
     mudar(ligandoPara(proximo.id));
+    gravarLigacoes();
     return;
   }
   const ls = FORNECEDORES.map((f) => ligacao(f.id)!);
-  c.comparacao = comparar(
+  const comparacao = comparar(
     ls.map((l) => ({ id: l.fornecedor.id, nome: l.fornecedor.nome, oferta: l.oferta, indisponivel: l.indisponivel, status: l.status })),
     ls[0].pedido.prazo_entrega,
     ls[0].privado.teto_total,
   );
-  c.frase = fraseRecomendacao(c.comparacao);
+  gravarComparacaoVoz(
+    c.pedido!,
+    fraseRecomendacao(comparacao),
+    comparacao.avaliadas.map((a) => ({ nome: a.nome, marcas: a.marcas, motivo: a.motivo })),
+  );
   mudar("OFERTAS_COLETADAS");
 }
 
@@ -194,8 +318,9 @@ export function aprovarOferta(ofertaId: string) {
       fala: `Com o ${letra(id)} não dá: ${a.motivo}.` + (rec ? ` Fecho com o ${letra(rec)}?` : " Quer que eu cancele?"),
     };
   }
-  c.fechada_com = id;
-  mudar("FECHADA");
+  const linha = pedidoVoz(c.pedido!)?.ofertas.find((o) => o.nome === a.nome);
+  const r = linha ? fecharPedidoVoz(c.pedido!, linha.id) : { ok: false, erro: "Proposta não gravada." };
+  if (!r.ok) return { ok: false, erro: r.erro, fala: c.frase };
   return { ok: true, fala: `Pronto, compra fechada com o ${letra(id)}, ${a.nome}, por ${valor(a.total!)}. Obrigado!` };
 }
 
@@ -216,10 +341,11 @@ export function cancelarTarefa() {
 /** Bloco do prompt do agente de aprovação: as ofertas e a recomendação, já decididas pelo código. */
 export function contextoAprovacao() {
   const c = compra();
+  // As propostas vêm do SQLite (a mesma linha do painel), não da ligação em memória.
+  const ofertas = c.pedido !== undefined ? (pedidoVoz(c.pedido)?.ofertas ?? []) : [];
   const linhas = (c.comparacao?.avaliadas ?? []).map((a) => {
-    const l = ligacao(a.id)!;
-    const o = l.oferta;
-    return `- oferta_id "${a.id}" (${letra(a.id)}, ${a.nome}): ${a.total !== undefined ? `total ${a.total} reais com frete` : "sem total"}, entrega ${o.prazo_entrega ?? "–"}, frete ${o.frete ?? "–"}, pagamento ${o.pagamento ?? "–"}. ${a.motivo ? `DESCARTADA: ${a.motivo}.` : a.marcas.includes("recomendada") ? "RECOMENDADA." : "válida."}`;
+    const o = ofertas.find((x) => x.nome === a.nome);
+    return `- oferta_id "${a.id}" (${letra(a.id)}, ${a.nome}): ${a.total !== undefined ? `total ${a.total} reais com frete` : "sem total"}, entrega ${o?.entrega ?? "–"}, frete ${o?.frete ?? "–"}, pagamento ${o?.pagamento ?? "–"}. ${a.motivo ? `DESCARTADA: ${a.motivo}.` : a.marcas.includes("recomendada") ? "RECOMENDADA." : "válida."}`;
   });
   return [
     `ESTADO DA COMPRA: ${c.estado}${c.fechada_com ? ` com ${letra(c.fechada_com)}` : ""}.`,
@@ -234,6 +360,7 @@ export function visaoCompra() {
   avancar();
   const c = compra();
   return {
+    pedido: c.pedido,
     estado: c.estado,
     historico: c.historico,
     comparacao: c.comparacao,

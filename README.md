@@ -59,7 +59,7 @@ A voz aparece dos dois lados, e não por moda. O fornecedor continua atendendo o
 
 ## Painel de compras
 
-O painel abre em `/painel`, com um link discreto na tela de voz. A raiz do domínio continua sendo a demo de voz. O painel tem acessos de cooperativa e de produtor: a cooperativa cadastra e importa clientes (produtores), e o produtor cadastra e importa fornecedores, busca fornecedores por região e aprova propostas com frete e prazo. Esses registros ficam em SQLite. A compra por voz ainda roda em memória, num fluxo separado do painel. Para rodar só o painel, sem credenciais de voz, use Node 22.13+ e `npm run painel`. Consulte o [guia de ensaio](docs/banca/OPERACAO.md).
+O painel abre em `/painel`, com um link discreto na tela de voz. A raiz do domínio continua sendo a demo de voz. O painel tem acessos de cooperativa e de produtor: a cooperativa cadastra e importa clientes (produtores), e o produtor cadastra e importa fornecedores, busca fornecedores por região e aprova propostas com frete e prazo. Esses registros ficam em SQLite. A compra por voz grava no mesmo banco: o pedido falado vira uma cotação com o selo **por voz**, as propostas de A e B aparecem lado a lado enquanto o agente liga, e o "fecha" por voz ou o botão **Aprovar** do painel fecham a mesma compra. O link **Painel de compras** da tela de voz abre direto nessa cotação. Para rodar só o painel, sem credenciais de voz, use Node 22.13+ e `npm run painel`. Consulte o [guia de ensaio](docs/banca/OPERACAO.md).
 
 ## Como testar a demo
 

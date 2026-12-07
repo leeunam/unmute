@@ -476,3 +476,144 @@ dialog::backdrop {
     gap: 6px;
   }
 }
+/* ---------- cotação feita por voz ---------- */
+.bar.tags,
+.row .bar.tags {
+  gap: 6px;
+  margin: 4px 0;
+  justify-content: flex-start;
+}
+.pill.voz {
+  background: var(--dark);
+  color: #e4f3c8;
+}
+.pill.good {
+  background: #cfe8b0;
+  color: #1f4a1f;
+}
+.pill.off {
+  background: #ecebe6;
+  color: var(--mut);
+}
+.pill.live:before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #3f8f3a;
+  vertical-align: 1px;
+  animation: pulso 1.4s ease-in-out infinite;
+}
+@keyframes pulso {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill.live:before {
+    animation: none;
+  }
+}
+.etapas {
+  list-style: none;
+  display: flex;
+  gap: 6px;
+  padding: 0;
+  margin: 16px 0;
+  counter-reset: etapa;
+}
+.etapas li {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--mut);
+  border-top: 4px solid var(--line);
+  padding-top: 6px;
+}
+.etapas li.feita {
+  border-color: #94b677;
+  color: var(--ink);
+}
+.etapas li.agora {
+  border-color: var(--dark);
+  color: var(--ink);
+}
+.propostas {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+}
+.proposta {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  background: #fff;
+  min-width: 0;
+}
+.proposta.rec {
+  border: 2px solid #94b677;
+  background: #fbfdf5;
+}
+.proposta.fechada {
+  border: 2px solid var(--dark);
+}
+.proposta.fila {
+  border-style: dashed;
+  background: transparent;
+}
+.proposta .letra {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 8px;
+  border-radius: 8px;
+  background: var(--lime);
+  color: var(--dark);
+  font-weight: 750;
+}
+.proposta .total {
+  font:
+    600 clamp(1.7rem, 4vw, 2.2rem) / 1.1 Georgia,
+    serif;
+  color: var(--ink);
+  margin: 12px 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+.proposta dl {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.proposta dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 4px;
+}
+.proposta dt {
+  color: var(--mut);
+}
+.proposta dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.proposta button {
+  margin-top: 10px;
+  width: 100%;
+}
+@media (min-width: 700px) {
+  .propostas {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 530px) {
+  .etapas li {
+    font-size: 0.72rem;
+  }
+}

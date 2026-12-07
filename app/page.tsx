@@ -333,7 +333,7 @@ export default function Home() {
           ))}
         </nav>
         {/* Discreto de propósito: a demo da banca é a voz; o painel de compras fica a um clique. */}
-        <a href="/painel" className="self-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+        <a href="/painel?voz" className="self-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
           Painel de compras
         </a>
       </header>

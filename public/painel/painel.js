@@ -128,8 +128,11 @@ function login() {
     '<article class="card">',
     '<p class="kicker">Assistente de voz</p>',
     "<h2>Ouça uma negociação</h2>",
-    "<p>Peça uma cotação em português e acompanhe as propostas em uma sala compartilhada de teste.</p>",
+    "<p>Peça uma cotação em português. As ligações e as propostas aparecem aqui, ao vivo, numa sala compartilhada de teste.</p>",
+    '<div class="choices">',
+    btn("Acompanhar a compra por voz", "demoVoz", ""),
     '<a class="src" href="/">Abrir demonstração de voz</a>',
+    "</div>",
     "</article>",
     "</div>",
   );
@@ -145,14 +148,57 @@ const hero = (title, sub, action = "") =>
     "</div>",
   );
 const supply = () => st.contatos.filter((x) => x.tipo === "fornecedor");
+// ---------- cotação feita por voz (lib/compra.ts grava; aqui só se mostra) ----------
+const ESTADOS = {
+  CRIADA: "Pedido anotado",
+  LIGANDO_A: "Ligando para o A",
+  LIGANDO_B: "Ligando para o B",
+  OFERTAS_COLETADAS: "Propostas prontas",
+  AGUARDANDO_APROVACAO: "Esperando o seu “fecha”",
+  FECHADA: "Fechada",
+  CANCELADA: "Cancelada",
+};
+const LIGACAO = { tocando: "Chamando…", em_andamento: "Em ligação", encerrada: "Ligação encerrada", recusada: "Não atendeu" };
+const MARCAS = {
+  recomendada: ["Recomendada", "good"],
+  fora_do_prazo: ["Fora do prazo", "warn"],
+  acima_do_teto: ["Acima do teto", "warn"],
+  sem_oferta: ["Sem oferta", "warn"],
+};
+const ETAPAS = [
+  ["CRIADA", "Pedido"],
+  ["LIGANDO_A", "Liga para A"],
+  ["LIGANDO_B", "Liga para B"],
+  ["OFERTAS_COLETADAS", "Compara"],
+  ["FECHADA", "Fecha"],
+];
+const porVoz = (p) => p.origem === "voz";
+const aberta = (p) => porVoz(p) && !["FECHADA", "CANCELADA"].includes(p.estado);
+const decidindo = (p) => ["OFERTAS_COLETADAS", "AGUARDANDO_APROVACAO"].includes(p.estado);
+const unidade = (p) => p.unidade || "litros";
+const seloVoz = () => '<span class="pill voz">por voz</span>';
+function estadoPill(p) {
+  if (p.estado === "FECHADA") {
+    const o = (p.ofertas || []).find((o) => o.id === p.aprovada);
+    return `<span class="pill good">Fechada${o ? ` com ${esc(o.nome)}` : ""}</span>`;
+  }
+  const vivo = /^LIGANDO/.test(p.estado) ? " live" : p.estado === "CANCELADA" ? " off" : "";
+  return `<span class="pill${vivo}">${ESTADOS[p.estado] || esc(p.estado)}</span>`;
+}
 const pedidoRow = (x) =>
   html(
     '<div class="row pair">',
     "<div>",
     `<h3>${esc(x.produto)}</h3>`,
-    `<small>${x.quant.toLocaleString("pt-BR")} L · ${esc(x.cidade)}/${esc(x.uf)} · até ${dt(x.prazo)}</small>`,
+    porVoz(x) ? `<div class="bar tags">${seloVoz()}${estadoPill(x)}</div>` : "",
+    `<small>${x.quant.toLocaleString("pt-BR")} ${porVoz(x) ? esc(unidade(x)) : "L"} · ${esc(x.cidade)}/${esc(x.uf)} · até ${dt(x.prazo)}</small>`,
     "</div>",
-    btn(x.aprovada ? "Ver aprovada" : "Abrir cotação", "abrir", "soft", `data-id="${x.id}"`),
+    btn(
+      porVoz(x) ? (aberta(x) ? "Acompanhar" : "Ver cotação") : x.aprovada ? "Ver aprovada" : "Abrir cotação",
+      "abrir",
+      "soft",
+      `data-id="${x.id}"`,
+    ),
     "</div>",
   );
 const cooperadoRow = (c) =>
@@ -160,6 +206,9 @@ const cooperadoRow = (c) =>
     '<div class="row">',
     `<b>${esc(c.nome)}</b>`,
     `<small>${esc(c.email || "Espaço de demonstração")} · ${c.pedidos} cotação(ões)</small>`,
+    c.ultimo && porVoz(c.ultimo)
+      ? `<small>Última: ${esc(c.ultimo.produto)}</small><div class="bar tags">${seloVoz()}${estadoPill(c.ultimo)}</div>`
+      : "",
     `<span class="pill">${c.ativo ? "Acesso ativo" : "Convite pendente"}</span>`,
     "</div>",
   );
@@ -205,7 +254,9 @@ function dashboard() {
     stats,
     "</div>",
     prod
-      ? '<p class="sep"><a class="src" href="/">Testar a negociação por voz</a><small> · Sala fictícia, separada deste histórico.</small></p>'
+      ? st.usuario.voz
+        ? '<p class="sep"><a class="src" href="/">Fazer um pedido por voz</a><small> · As ligações e as propostas aparecem aqui, ao vivo.</small></p>'
+        : `<p class="sep"><a class="src" href="/">Testar a negociação por voz</a><small> · As cotações por voz ficam na sala da voz.</small> ${btn("Ver a sala da voz", "demoVoz", "link")}</p>`
       : '<p class="sep muted">Cada produtor mantém suas propostas e seu teto de compra em uma área privada.</p>',
     "</article>",
     "</div>",
@@ -354,9 +405,90 @@ function registro(p, su) {
   );
   return detail("Registrar proposta recebida", form("oferta", campos, "Salvar proposta"));
 }
+function etapas(p) {
+  const atual = p.estado === "AGUARDANDO_APROVACAO" ? "OFERTAS_COLETADAS" : p.estado;
+  const i = ETAPAS.findIndex(([e]) => e === atual);
+  return html(
+    '<ol class="etapas" aria-label="Andamento da compra">',
+    ETAPAS.map(([, nome], k) => {
+      const cls = p.estado === "CANCELADA" ? "" : k < i || p.estado === "FECHADA" ? "feita" : k === i ? "agora" : "";
+      return `<li class="${cls}"${k === i ? ' aria-current="step"' : ""}>${nome}</li>`;
+    }),
+    "</ol>",
+  );
+}
+const dado = (rotulo, v) => `<div><dt>${rotulo}</dt><dd>${v ? esc(v) : '<span class="muted">aguardando</span>'}</dd></div>`;
+function propostaVoz(p, o, i) {
+  const marcas = o.marcas === null ? null : o.marcas.split(",").filter(Boolean);
+  const podeAprovar =
+    decidindo(p) && marcas && !o.motivo && o.total !== null && o.entrega && marcas.every((m) => m === "recomendada");
+  const fechada = p.aprovada === o.id;
+  const teto =
+    o.dentro_teto === null ? "" : `<span class="pill ${o.dentro_teto ? "" : "warn"}">${o.dentro_teto ? "Dentro do teto" : "Acima do teto"}</span>`;
+  const status = o.status && !marcas ? `<span class="pill${o.status === "em_andamento" ? " live" : ""}">${LIGACAO[o.status] || ""}</span>` : "";
+  return html(
+    `<section class="proposta${marcas?.includes("recomendada") ? " rec" : ""}${fechada ? " fechada" : ""}" aria-label="Proposta de ${esc(o.nome)}">`,
+    '<div class="pair">',
+    `<div><span class="letra">${"AB"[i] || i + 1}</span><b>${esc(o.nome)}</b></div>`,
+    status,
+    "</div>",
+    `<p class="total">${o.total !== null ? money(o.total) : "—"}</p>`,
+    `<small>${o.unitario !== null ? `${money(o.unitario)} por ${esc(unidade(p).replace(/s$/, ""))} · ` : ""}${o.frete ? "total com frete" : "frete ainda não combinado"}</small>`,
+    "<dl>",
+    dado("Entrega", o.entrega && dt(o.entrega)),
+    dado("Frete", o.frete),
+    dado("Pagamento", o.pagamento),
+    "</dl>",
+    '<div class="bar tags">',
+    teto,
+    (marcas || []).filter((m) => MARCAS[m]).map((m) => `<span class="pill ${MARCAS[m][1]}">${MARCAS[m][0]}</span>`),
+    "</div>",
+    o.motivo ? `<small>Motivo: ${esc(o.motivo)}</small>` : "",
+    fechada ? '<p class="callout">Compra fechada com este fornecedor.</p>' : "",
+    podeAprovar ? btn("Aprovar proposta", "aprovar", "", `data-id="${o.id}"`) : "",
+    "</section>",
+  );
+}
+function orderVoz(p) {
+  const fila =
+    p.ofertas.length < 2 && aberta(p)
+      ? html(
+          '<section class="proposta fila">',
+          `<div><span class="letra">${"AB"[p.ofertas.length]}</span><b>Próximo fornecedor</b></div>`,
+          '<p class="muted">Toca quando a ligação anterior terminar.</p>',
+          "</section>",
+        )
+      : "";
+  return html(
+    '<article class="card">',
+    '<div class="pair">',
+    `<p class="kicker">Cotação #${p.id} · feita por voz</p>`,
+    `<div class="bar tags">${seloVoz()}${estadoPill(p)}</div>`,
+    "</div>",
+    `<h2>${esc(p.produto)}</h2>`,
+    `<p>${p.quant.toLocaleString("pt-BR")} ${esc(unidade(p))} · ${esc(p.cidade)}/${esc(p.uf)}<br>`,
+    `Entrega até ${dt(p.prazo)} · Teto de ${money(p.teto)} <small>(só você vê; o agente não sabe)</small></p>`,
+    etapas(p),
+    '<div class="propostas">',
+    p.ofertas.map((o, i) => propostaVoz(p, o, i)),
+    fila,
+    "</div>",
+    p.ofertas.length ? "" : '<p class="empty">Assim que o agente ligar, as propostas aparecem aqui.</p>',
+    p.frase && p.estado !== "FECHADA"
+      ? `<p class="callout"><b>O que o agente recomendou</b><br>“${esc(p.frase)}”</p>`
+      : "",
+    p.estado === "FECHADA"
+      ? '<p class="callout">Decisão registrada pelo produtor, por voz ou aqui. Nenhum pagamento ou pedido externo foi enviado.</p>'
+      : decidindo(p)
+        ? '<p class="muted">Diga “fecha” na ligação de volta ou aprove aqui: os dois fecham a mesma compra.</p>'
+        : "",
+    "</article>",
+  );
+}
 function order() {
   const p = st.pedidos.find((x) => x.id === active);
   if (!p) return dashboard();
+  if (porVoz(p)) return orderVoz(p);
   const best = p.ofertas.filter((o) => eligible(p, o))[0];
   return html(
     '<div class="strip">',
@@ -467,6 +599,12 @@ async function act(t) {
   if (["login", "home", "activate"].includes(a)) {
     auth = a;
     draw();
+    return;
+  }
+  if (a === "demoVoz") {
+    await api({ acao: "demo", voz: true, papel: "produtor" });
+    reset();
+    await refresh();
     return;
   }
   if (a === "demoP" || a === "demoC") {
@@ -641,7 +779,37 @@ document.addEventListener("submit", (e) => {
   e.preventDefault();
   work(f.querySelector("button"), () => submit(f));
 });
-refresh().catch(() => {
+// Enquanto a voz liga, o painel consulta a cada 2 s e só redesenha quando algo mudou. Não redesenha com
+// diálogo aberto, numa tela com formulário ou com outra ação em curso.
+setInterval(async () => {
+  if (busy || document.hidden || !st.usuario?.demo || document.querySelector("dialog[open]")) return;
+  const p = tab === "order" && st.pedidos?.find((x) => x.id === active);
+  if (tab !== "inicio" && !(p && porVoz(p))) return;
+  try {
+    const marker = view,
+      novo = await api();
+    if (marker !== view || busy || JSON.stringify(novo) === JSON.stringify(st)) return;
+    st = novo;
+    draw();
+  } catch {}
+}, 2000);
+// /painel?voz (link da tela de voz): entra direto na sala da voz.
+const entrarNaVoz = new URLSearchParams(location.search).has("voz");
+if (entrarNaVoz) history.replaceState(null, "", "/painel");
+(entrarNaVoz
+  ? api()
+      .then((s) => (s.usuario?.voz ? null : api({ acao: "demo", voz: true, papel: "produtor" })))
+      .then(refresh)
+      .then(() => {
+        // Com uma compra por voz em andamento, abre direto nela.
+        const p = st.pedidos?.find(aberta);
+        if (!p) return;
+        active = p.id;
+        tab = "order";
+        draw();
+      })
+  : refresh()
+).catch(() => {
   app.innerHTML =
     '<article class="card"><h1>Painel indisponível</h1><p>Não foi possível carregar sua sessão.</p><a href="/painel">Tentar novamente</a></article>';
 });
