@@ -103,15 +103,19 @@ export function DemoConversa() {
     }
     let visivel = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // O recomeço tem timer próprio: se a conversa sai da tela no meio do apagar, ele termina assim mesmo e ela
+    // não volta invisível.
+    let recomeco: ReturnType<typeof setTimeout> | undefined;
     let atual = 0;
     const proximo = () => {
       clearTimeout(timer);
-      if (!visivel || document.hidden) return;
+      if (recomeco || !visivel || document.hidden) return;
       timer = setTimeout(() => {
         if (atual === FINAL) {
           // Recomeça: apaga a conversa, volta ao primeiro quadro e acende de novo.
           setSumindo(true);
-          timer = setTimeout(() => {
+          recomeco = setTimeout(() => {
+            recomeco = undefined;
             atual = 0;
             setQ(0);
             setSumindo(false);
@@ -133,6 +137,7 @@ export function DemoConversa() {
     document.addEventListener("visibilitychange", aba);
     return () => {
       clearTimeout(timer);
+      clearTimeout(recomeco);
       io.disconnect();
       document.removeEventListener("visibilitychange", aba);
     };
