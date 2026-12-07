@@ -70,7 +70,7 @@ const TEMPOS: { titulo: string; texto: ReactNode; tela: ReactNode }[] = [
     texto: (
       <>
         Liga para um fornecedor, depois para o outro, e já abre dizendo que é uma inteligência artificial. Pede o preço e tenta
-        melhorar: lembra quanto você pagou da última vez, pede pelo volume, pelo pagamento à vista ou pelo frete. O seu teto não vai junto: ele não tem como deixar escapar.
+        melhorar: lembra quanto você pagou da última vez ou pede desconto pelo volume, pelo pagamento à vista ou pelo frete. O seu teto não vai junto: ele não tem como deixar escapar.
       </>
     ),
     tela: (
@@ -91,7 +91,8 @@ const TEMPOS: { titulo: string; texto: ReactNode; tela: ReactNode }[] = [
           </div>
         </div>
         <div className="hidden min-w-0 flex-1 flex-col gap-2.5 sm:flex">
-          {/* As falas que o código monta (lib/negociacao.ts: saudacao, a oferta anotada e a lembrança do preço pago). */}
+          {/* As falas que o código monta (lib/negociacao.ts: saudacao, a oferta anotada e a lembrança do preço pago; o mês
+              falado sai, porque o exemplo é de 40 dias atrás e muda com a data). */}
           <ChatBubble direction="inbound" signature="Agente">
             Alô, bom dia! Aqui é o assistente de inteligência artificial do Desenrola Agro, ligando em nome de um produtor da
             região. Ele precisa de dois mil litros de diesel, entregue até quinta-feira, dia vinte e seis. Quanto o senhor faz o
@@ -101,8 +102,8 @@ const TEMPOS: { titulo: string; texto: ReactNode; tela: ReactNode }[] = [
             Sete e trinta.
           </ChatBubble>
           <ChatBubble direction="inbound" signature="Agente">
-            Sete reais e trinta o litro, anotado. Da última vez o senhor fez cinco e oitenta e nove o litro, em
-            outubro. Consegue chegar perto disso?
+            Sete reais e trinta o litro, anotado. Da última vez o senhor fez cinco e oitenta e nove o litro. Consegue
+            chegar perto disso?
           </ChatBubble>
         </div>
       </div>
