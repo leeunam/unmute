@@ -136,6 +136,9 @@ export function novaLigacao(
     privado: { teto_total: teto },
   };
   l.ultima_compra = historico?.(f, pedido);
+  // Só lembra um preço abaixo da meta (90% do teto por unidade): perto do teto, ou acima dele, a lembrança
+  // puxaria o preço para cima e daria uma pista do teto. Igual à meta também não: ela é segredo.
+  if (l.ultima_compra && l.ultima_compra.unitario >= l.meta_unitaria) l.ultima_compra = undefined;
   // Se o preço antigo, falado ou escrito, coincidir com uma forma do teto, ele não entra: o teto nunca aparece.
   if (l.ultima_compra) {
     const texto = `${lembrarUltimaCompra(l)} ${linhaUltimaCompra(l)}`.toLowerCase();

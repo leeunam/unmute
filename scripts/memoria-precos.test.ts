@@ -116,6 +116,24 @@ test("último preço igual ao teto por litro (R$ 7,50): não entra nem no contex
   assert.equal(r.acao, "tatica_1");
 });
 
+test("último preço perto do teto, acima dele ou igual à meta: a lembrança não sai", (t) => {
+  hoje(t);
+  // Teto R$ 7,50 por litro, meta R$ 6,75. R$ 7,10 é o caso dos ensaios na VPS.
+  for (const [antigo, fala, valor] of [
+    [6.75, "Sete reais o litro.", 7.0],
+    [7.1, "Sete e vinte o litro.", 7.2],
+    [7.49, "Sete e sessenta o litro.", 7.6],
+    [8.0, "Oito e vinte o litro.", 8.2],
+  ] as const) {
+    const l = ligar({ unitario: antigo, data: "2026-10-28" });
+    assert.equal(l.ultima_compra, undefined, `R$ ${antigo}`);
+    assert.doesNotMatch(contextoNegociador(l), /ÚLTIMA COMPRA/);
+    const r = preco(l, fala, valor);
+    assert.equal(r.acao, "tatica_1", `R$ ${antigo}`);
+    assert.doesNotMatch(r.fala, /última vez/);
+  }
+});
+
 test("o histórico de exemplo é criado só com a tabela vazia, marcado como exemplo", (t) => {
   hoje(t);
   const dono = contaVoz();
