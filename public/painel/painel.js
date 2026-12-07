@@ -222,7 +222,7 @@ function dashboard() {
       ? p.map(pedidoRow)
       : [
           '<p class="empty">Você ainda não abriu uma cotação.</p>',
-          st.usuario.demo ? btn("Carregar exemplo de diesel", "exemplo") : "",
+          st.usuario.demo && !st.usuario.voz ? btn("Carregar exemplo de diesel", "exemplo") : "",
         ];
   else
     lista = co.length
@@ -305,10 +305,9 @@ function contatos() {
     prod
       ? "<p>Guarde seus fornecedores e adicione empresas encontradas na busca.</p>"
       : "<p>Guarde os produtores que compram com a cooperativa.</p>",
-    detail(`Cadastrar ${nome}`, cadastro),
-    " ",
-    detail(`Importar ${nome}s de um CSV`, importacao),
-    " ",
+    st.usuario.voz
+      ? '<p class="muted">Na sala da voz, os fornecedores são os que o agente liga.</p>'
+      : [detail(`Cadastrar ${nome}`, cadastro), " ", detail(`Importar ${nome}s de um CSV`, importacao), " "],
     st.contatos.map(contatoRow).join("") || `<p class="empty">Nenhum ${nome} cadastrado.</p>`,
     "</article>",
   );
@@ -546,12 +545,17 @@ function draw() {
     btn("Sair", "sair", "link"),
     "</div>",
   );
-  const mainBtn = prod ? btn("Nova cotação", "nova", "") : btn("Convidar cooperado", "convidar", "");
+  // Na sala da voz não se cadastra nada: quem grava é o fluxo de voz (o servidor também recusa).
+  const mainBtn = st.usuario.voz
+    ? ""
+    : prod
+      ? btn("Nova cotação", "nova", "")
+      : btn("Convidar cooperado", "convidar", "");
   const abas = [
     ["inicio", prod ? "Cotações" : "Cooperados"],
     ["contatos", prod ? "Fornecedores" : "Clientes"],
     // A busca serve para achar fornecedores: só o produtor usa.
-    ...(prod ? [["busca", "Buscar fornecedores"]] : []),
+    ...(prod && !st.usuario.voz ? [["busca", "Buscar fornecedores"]] : []),
   ];
   const atual = (k) => tab === k || (k === "inicio" && ["nova", "order", "convite"].includes(tab));
   app.innerHTML = html(

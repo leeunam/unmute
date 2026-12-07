@@ -175,7 +175,7 @@ test("aprovar pelo painel fecha a mesma compra da voz, com a mesma regra", async
 
   const [a, b] = ofertas(id);
   assert.equal((await api({ acao: "aprovar", id, oferta: b.id })).status, 409, "B entrega fora do prazo");
-  assert.equal((await api({ acao: "oferta", id, contato: 1, total: 1, entrega: "2026-11-25", pagamento: "pix" })).status, 400);
+  assert.equal((await api({ acao: "oferta", id, contato: 1, total: 1, entrega: "2026-11-25", pagamento: "pix" })).status, 403);
   assert.equal((await api({ acao: "aprovar", id, oferta: a.id })).status, 200);
   assert.equal(compra().estado, "FECHADA", "a voz vê o pedido fechado pelo painel");
   assert.equal(compra().fechada_com, "a");
@@ -184,6 +184,24 @@ test("aprovar pelo painel fecha a mesma compra da voz, com a mesma regra", async
   const cooperado = (await coop()).corpo.cooperados.find((c: { ultimo?: { origem: string } }) => c.ultimo?.origem === "voz");
   assert.equal(cooperado.ultimo.estado, "FECHADA");
   assert.equal(cooperado.ultimo.teto, undefined, "o teto fica com o produtor");
+});
+
+test("a sala da voz é pública, mas ninguém grava nela de fora do fluxo de voz", async () => {
+  const contar = () =>
+    db().prepare("SELECT (SELECT count(*) FROM conta)+(SELECT count(*) FROM contato)+(SELECT count(*) FROM pedido)+(SELECT count(*) FROM oferta) AS n").get() as { n: number };
+  const antes = contar().n;
+  const produtor = await painel("produtor");
+  const coop = await painel("cooperativa");
+  const tentativas: [typeof produtor, object][] = [
+    [coop, { acao: "cooperado", nome: "Intruso", email: "intruso@example.org" }],
+    [coop, { acao: "contatos", itens: [{ nome: "Cliente", cidade: "Sorriso", uf: "MT", canal: "x" }] }],
+    [produtor, { acao: "contatos", itens: [{ nome: "Posto", cidade: "Sorriso", uf: "MT", canal: "x" }] }],
+    [produtor, { acao: "pedido", produto: "Diesel", quant: 10, cidade: "Sorriso", uf: "MT", prazo: "2026-12-30", teto: 100 }],
+    [produtor, { acao: "exemplo" }],
+  ];
+  for (const [api, corpo] of tentativas) assert.equal((await api(corpo)).status, 403, JSON.stringify(corpo));
+  assert.equal(contar().n, antes, "nada foi gravado");
+  assert.equal((await produtor({ acao: "trocar" })).status, 200, "trocar de perfil continua");
 });
 
 test("o estado sobrevive a reabrir o banco: a volta ao produtor e o \"fecha\" funcionam depois do restart", (t) => {

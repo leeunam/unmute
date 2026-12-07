@@ -118,6 +118,8 @@ agente da Agora cai junto. Depois de um restart, a compra que esperava o "fecha"
 como seguir e ficam `CANCELADA` no painel. Uma sessão de voz nova também cancela as compras que ficaram no meio.
 
 No painel, a sala da voz abre em `/painel?voz` (o link da tela de voz) ou pelo botão **Acompanhar a compra por voz**.
+Ela é pública e permanente, então só aceita acompanhar, aprovar, trocar de perfil e sair: cadastro de cooperado,
+contato, cotação manual e proposta manual são recusados (403). Quem grava ali é só o fluxo de voz.
 O painel consulta a cada 2 s enquanto mostra a lista ou uma cotação por voz e só redesenha quando algo mudou. A
 cooperativa vê a última cotação de cada cooperado, com produto e situação; teto e propostas ficam com o produtor.
 Bancos antigos ganham as colunas novas uma vez, ao abrir (`migrar()` em `portal/store.mjs`).

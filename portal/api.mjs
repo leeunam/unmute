@@ -170,6 +170,10 @@ export async function handle(req) {
       return reply({ ok: true });
     }
     if (!u) fail("Entre para continuar.", 401);
+    // A sala da voz (demo=2) é pública e permanente: lá só se acompanha a compra por voz e se aprova. Quem grava
+    // pedido e propostas é o fluxo de voz (portal/voz.mjs), nunca uma ação do painel.
+    if (u.demo === 2 && !["sair", "trocar", "aprovar", "buscar"].includes(ac))
+      fail("A sala da voz só acompanha a compra por voz. Para cadastrar, use a demonstração de produtor.", 403);
     if (ac === "sair") {
       run("DELETE FROM sessao WHERE chave=?", old);
       setCookie("", 0);
