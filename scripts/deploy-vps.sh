@@ -11,6 +11,9 @@
 # DNS público no serviço: com o DNS padrão do container, cada consulta à feita levava 4–11 s (o LLM ia de
 # ~0,9 s para ~5 s por turno). Com 1.1.1.1, ~0,2 s.
 # Para desfazer na VPS: docker service rm desenrola_app; rm /etc/easypanel/traefik/config/desenrola.yaml
+# Backup do painel: a cada deploy, com o serviço parado, campo.sqlite* vai para /root/desenrola/backups/campo-<data>
+# (só os 3 últimos). Para restaurar: docker service scale desenrola_app=0; copie o backup por cima de
+# $(docker volume inspect desenrola_campo -f '{{.Mountpoint}}'); docker service scale desenrola_app=1.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VPS=${VPS:-root@212.38.89.33}
@@ -51,18 +54,38 @@ echo "  FEITA_API_KEYS: $(echo "$CHAVES" | tr ',' '\n' | cut -c1-8 | sed 's/$/�
 echo "2/4 build da imagem $TAG na VPS"
 git archive --format=tar HEAD | remoto "docker build -q -t $TAG -"
 
-echo "3/4 serviço desenrola_app"
+echo "3/4 serviço desenrola_app (com backup do SQLite antes de subir a imagem nova)"
+# Variáveis com \$ rodam na VPS; \$TAG sem barra vem daqui.
 remoto bash -s <<REMOTO
 set -e
-docker service rm desenrola_app >/dev/null 2>&1 && sleep 3 || true
+docker service rm desenrola_app >/dev/null 2>&1 || true
+# Espera o container parar: com ninguém escrevendo, o campo.sqlite e o WAL copiados ficam consistentes.
+for _ in \$(seq 1 30); do
+  [ -z "\$(docker ps -q --filter label=com.docker.swarm.service.name=desenrola_app)" ] && break
+  sleep 1
+done
+# Backup de /data/campo.sqlite (volume desenrola_campo) antes da imagem nova, que pode migrar o banco.
+# Fica em /root/desenrola/backups, só os 3 últimos (o disco da VPS está quase cheio).
+DADOS=\$(docker volume inspect desenrola_campo -f '{{.Mountpoint}}' 2>/dev/null || true)
+if [ -n "\$DADOS" ] && [ -f "\$DADOS/campo.sqlite" ]; then
+  B=/root/desenrola/backups/campo-\$(date -u +%Y%m%d-%H%M%S)
+  mkdir -p "\$B" && cp -p "\$DADOS"/campo.sqlite* "\$B"/
+  ls -1dt /root/desenrola/backups/campo-* | tail -n +4 | xargs -r rm -rf
+  echo "  backup do SQLite: \$B (\$(du -sh "\$B" | cut -f1)); guardados: \$(ls -1d /root/desenrola/backups/campo-* | wc -l)"
+else
+  echo "  sem campo.sqlite no volume ainda: nada para copiar"
+fi
 docker service create -q --name desenrola_app --network easypanel --replicas 1 \
   --mount type=volume,source=desenrola_campo,target=/data \
   --env-file /root/desenrola/app.env \
   --dns 1.1.1.1 --dns 8.8.8.8 \
   --label criado-por=claude-fora-do-easypanel --label projeto=desenrola-agro \
   $TAG
-# A VPS está com o disco quase cheio: apaga as imagens antigas do desenrola.
+# A VPS está com o disco quase cheio: apaga as imagens antigas do desenrola (as tags de outros commits e as
+# sem tag que sobraram de builds do desenrola, pelo LABEL do Dockerfile). Imagens de outros projetos ficam.
 docker image ls desenrola --format '{{.Repository}}:{{.Tag}}' | grep -vx "$TAG" | xargs -r docker image rm >/dev/null || true
+docker image prune -f --filter label=projeto=desenrola-agro >/dev/null || true
+echo "  imagens do desenrola: \$(docker image ls desenrola --format '{{.Tag}}' | paste -sd' ' -); disco: \$(df -h / | awk 'NR==2 {print \$4 " livres de " \$2}')"
 REMOTO
 
 echo "4/4 rota no Traefik"
