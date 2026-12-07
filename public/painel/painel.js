@@ -473,8 +473,11 @@ function propostaVoz(p, o, i) {
   const podeAprovar =
     decidindo(p) && marcas && !o.motivo && o.total !== null && o.entrega && marcas.every((m) => m === "recomendada");
   const fechada = p.aprovada === o.id;
+  // Depois da comparação, "acima_do_teto" já vem nas marcas: o selo do teto só aparece antes dela, ou quando diz "Dentro".
   const teto =
-    o.dentro_teto === null ? "" : `<span class="pill ${o.dentro_teto ? "" : "warn"}">${o.dentro_teto ? "Dentro do teto" : "Acima do teto"}</span>`;
+    o.dentro_teto === null || (!o.dentro_teto && marcas?.includes("acima_do_teto"))
+      ? ""
+      : `<span class="pill ${o.dentro_teto ? "" : "warn"}">${o.dentro_teto ? "Dentro do teto" : "Acima do teto"}</span>`;
   const status = o.status && !marcas ? `<span class="pill${o.status === "em_andamento" ? " live" : ""}">${LIGACAO[o.status] || ""}</span>` : "";
   return html(
     `<section class="proposta${marcas?.includes("recomendada") ? " rec" : ""}${fechada ? " fechada" : ""}" aria-label="Proposta de ${esc(o.nome)}">`,
