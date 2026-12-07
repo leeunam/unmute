@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import type { IAgoraRTCClient, IMicrophoneAudioTrack, IRemoteAudioTrack } from "agora-rtc-sdk-ng";
 import type { Resumo } from "@/lib/resumo";
+import { paraAPessoa } from "@/lib/erro";
 import { Celular, type ModoCelular } from "@/components/fornecedor/celular";
 import { CartaoLatencia } from "@/components/produtor/cartao-latencia";
 import dynamic from "next/dynamic";
@@ -58,7 +59,7 @@ export default function Fornecedor() {
           setSegundos(f.segundos);
           setAgenteFalando(f.agenteFalando);
           setStatus(f.status);
-          setErro(f.erro);
+          setErro(paraAPessoa(f.erro, "Não consegui atender a ligação. Tente de novo em alguns segundos."));
           setTurnos(f.turnos);
         });
         return;
@@ -139,7 +140,7 @@ export default function Fornecedor() {
       setFase("falando");
       setStatus("");
     } catch (e) {
-      setErro(e instanceof Error ? e.message : String(e));
+      setErro(paraAPessoa(e, "Não consegui atender a ligação. Tente de novo em alguns segundos."));
       setFase("espera");
     }
   }
@@ -168,7 +169,9 @@ export default function Fornecedor() {
         break;
       }
     }
-    setStatus(`Sessão encerrada. Agente ${s.agentId}.`);
+    // O id do agente só serve para depurar: vai para o console, não para a tela.
+    console.info("Sessão encerrada. Agente", s.agentId);
+    setStatus("Sessão encerrada.");
   }
 
   // ?auto=N: atende sozinho quando tocar e desliga depois de N s (scripts/rodada.mjs).
@@ -197,20 +200,24 @@ export default function Fornecedor() {
         : "parado";
 
   return (
-    <main className="tela mx-auto flex max-w-[1360px] flex-col items-center px-6 pt-10 pb-16">
+    <main className="tela mx-auto flex max-w-[1360px] flex-col items-center px-3 pt-10 pb-16 min-[420px]:px-6">
       <p className="mb-6 text-sm font-medium text-muted-foreground">Celular do fornecedor {id.toUpperCase()} · simulado</p>
-      <Celular
-        modo={modo}
-        chamador={visao.chamador}
-        descricao={visao.descricao}
-        rotuloParado={fase === "fim" ? "Ligação encerrada" : visao.status === "recusada" ? "Chamada recusada" : "Sem chamadas"}
-        fornecedor={id.toUpperCase()}
-        duracao={mmss}
-        agenteFalando={agenteFalando}
-        onAtender={fixture ? semAcao : atender}
-        onRecusar={fixture ? semAcao : recusar}
-        onDesligar={fixture ? semAcao : desligar}
-      />
+      {/* O aparelho tem 364 px. Em tela estreita ele encolhe inteiro (zoom muda o layout, e não só o desenho),
+          em vez de sair pelos lados: 0,9 até 419 px e 0,8 abaixo de 360 px. */}
+      <div className="max-[419px]:[zoom:0.9] max-[359px]:[zoom:0.8]">
+        <Celular
+          modo={modo}
+          chamador={visao.chamador}
+          descricao={visao.descricao}
+          rotuloParado={fase === "fim" ? "Ligação encerrada" : visao.status === "recusada" ? "Chamada recusada" : "Sem chamadas"}
+          fornecedor={id.toUpperCase()}
+          duracao={mmss}
+          agenteFalando={agenteFalando}
+          onAtender={fixture ? semAcao : atender}
+          onRecusar={fixture ? semAcao : recusar}
+          onDesligar={fixture ? semAcao : desligar}
+        />
+      </div>
       <p className="status mt-6 text-center">{status}</p>
       {erro && <p className="erro max-w-md text-center">{erro}</p>}
       {turnos && (

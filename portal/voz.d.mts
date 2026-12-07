@@ -53,3 +53,5 @@ export function ultimoPreco(dono: number, fornecedor: string, produto: string, u
 export function ultimoPrecoVoz(fornecedor: string, produto: string, unidade: string): { unitario: number; data: string; exemplo: boolean } | undefined;
 export function precosPagos(dono: number): (PrecoPagoRow & { fornecedor: string; produto: string; unidade: string })[];
 export function restaurarPrecosExemplo(): void;
+export const LIMITE_VOZ: { produto: number; unidade: number; pagamento: number; frete: number; motivo: number };
+export function ate(texto: string | null | undefined, max: number): string | null;

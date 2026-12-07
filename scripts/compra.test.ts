@@ -19,7 +19,7 @@ import {
   type EntradaComparacao,
 } from "../lib/compra";
 import { finalizar, ligacao, type Oferta } from "../lib/negociacao";
-import { resetar } from "../lib/tarefa";
+import { noMeioDaFrase, reaisFalado, resetar } from "../lib/tarefa";
 
 // O estado da compra mora no SQLite do painel: aqui, num arquivo temporário (aberto só na 1ª consulta).
 process.env.CAMPO_DB ??= join(mkdtempSync(join(tmpdir(), "desenrola-compra-")), "campo.sqlite");
@@ -162,4 +162,14 @@ test("o fornecedor que o produtor disse vale mais que o do modelo", () => {
   assert.equal(fornecedorNomeado("Fecha."), undefined);
   assert.equal(fornecedorNomeado("Fecha com o adubo"), undefined);
   assert.equal(fornecedorNomeado("pode fechar"), undefined);
+});
+
+test("a fala diz «centavos» em valor de cem reais para cima, e o produto vai em minúscula no meio da frase", () => {
+  assert.equal(reaisFalado(6.1), "seis reais e dez", "preço por unidade fica como no balcão");
+  assert.equal(reaisFalado(14200), "quatorze mil e duzentos reais");
+  assert.equal(reaisFalado(14287.5), "quatorze mil duzentos e oitenta e sete reais e cinquenta centavos");
+  assert.equal(reaisFalado(200.01), "duzentos reais e um centavo");
+  assert.equal(noMeioDaFrase("Óleo diesel B S10"), "óleo diesel B S10");
+  assert.equal(noMeioDaFrase("S10"), "S10", "sigla fica");
+  assert.equal(noMeioDaFrase("NPK 04-14-08"), "NPK 04-14-08");
 });

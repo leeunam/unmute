@@ -103,7 +103,7 @@ export function CartaoCompra({ compra: c, pedidoCompleto, onLigar, onAprovar, on
           </p>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {["a", "b"].map((id) => (
             <CartaoOferta
               key={id}
@@ -115,9 +115,10 @@ export function CartaoCompra({ compra: c, pedidoCompleto, onLigar, onAprovar, on
         </div>
 
         {(c.frase && !fechadaCom) || decidindo ? (
-          <div className="flex items-center gap-4">
+          // Abaixo de ~400 px o botão desce para a linha de baixo, em vez de espremer a recomendação.
+          <div className="flex flex-wrap items-center justify-end gap-4">
             {c.frase && !fechadaCom ? (
-              <div className="flex-1">
+              <div className="min-w-[min(100%,16rem)] flex-1">
                 <Recomendacao frase={c.frase} />
               </div>
             ) : (

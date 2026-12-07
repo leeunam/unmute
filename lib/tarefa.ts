@@ -145,6 +145,24 @@ export function porExtenso(n: number): string {
   return resto ? `${cabeca} e ${porExtenso(resto)}` : cabeca;
 }
 
+/**
+ * Valor em reais falado: 6.1 → "seis reais e dez", 12200 → "doze mil e duzentos reais",
+ * 14287.5 → "catorze mil duzentos e oitenta e sete reais e cinquenta centavos". Abaixo de cem reais fica como
+ * no balcão ("seis reais e dez"); de cem para cima, "centavos" tira a dúvida do "e cinquenta" no fim.
+ */
+export function reaisFalado(n: number) {
+  const inteiro = Math.floor(n);
+  const cent = Math.round((n - inteiro) * 100);
+  const r = `${porExtenso(inteiro)} ${inteiro === 1 ? "real" : "reais"}`;
+  if (!cent) return r;
+  return inteiro >= 100 ? `${r} e ${porExtenso(cent)} ${cent === 1 ? "centavo" : "centavos"}` : `${r} e ${porExtenso(cent)}`;
+}
+
+/** O produto no meio da frase: "Óleo diesel B S10" → "óleo diesel B S10"; sigla e marca ("S10", "NPK", "MAP") ficam. */
+export function noMeioDaFrase(produto: string) {
+  return /^\p{Lu}\p{Ll}/u.test(produto) ? produto[0].toLocaleLowerCase("pt-BR") + produto.slice(1) : produto;
+}
+
 export function dataFalada(isoData: string): string {
   const d = new Date(`${isoData}T00:00:00Z`);
   const dia = DIAS[d.getUTCDay()];
@@ -236,9 +254,9 @@ export function aplicarCriarTarefa(entrada: EntradaTarefa) {
   t.local_entrega ??= PERFIL.local_entrega;
   const local = t.local_entrega;
   e.confirmacao =
-    `Então ficou assim: ${porExtenso(t.quantidade!)} ${t.unidade} de ${t.produto}, ` +
+    `Então ficou assim: ${porExtenso(t.quantidade!)} ${t.unidade} de ${noMeioDaFrase(t.produto!)}, ` +
     `entregue até ${dataFalada(t.prazo_entrega!)}, ${local}, ` +
-    `pagando no máximo ${porExtenso(t.teto_total!)} reais. Posso ligar pros fornecedores?`;
+    `pagando no máximo ${reaisFalado(t.teto_total!)}. Posso ligar pros fornecedores?`;
   return { ok: true, tarefa_completa: true, fala: e.confirmacao };
 }
 

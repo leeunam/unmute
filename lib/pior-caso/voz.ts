@@ -47,7 +47,7 @@ const TAREFA_GRANDE = {
 };
 
 const CONFIRMACAO =
-  "Então ficou assim: cento e oitenta mil litros de Óleo diesel B S10 aditivado com 15% de biodiesel (B15), para frota e gerador, entregue até quinta-feira, dia dezessete, Fazenda Santa Luzia do Rio Claro, Rodovia MT-010, km 47, à esquerda depois da ponte do Rio Ferro, São José do Rio Claro/MT, pagando no máximo um milhão e duzentos e cinquenta mil reais. Posso ligar pros fornecedores?";
+  "Então ficou assim: cento e oitenta mil litros de óleo diesel B S10 aditivado com 15% de biodiesel (B15), para frota e gerador, entregue até quinta-feira, dia dezessete, Fazenda Santa Luzia do Rio Claro, Rodovia MT-010, km 47, à esquerda depois da ponte do Rio Ferro, São José do Rio Claro/MT, pagando no máximo um milhão e duzentos e cinquenta mil reais. Posso ligar pros fornecedores?";
 
 const CONVERSA_PRODUTOR: Fala[] = [
   { quem: "produtor", texto: "Bom dia. Preciso de óleo diesel B S10 aditivado, com quinze por cento de biodiesel, pra frota e pro gerador." },
@@ -214,7 +214,7 @@ export const VOZ: Record<string, FixtureVoz> = {
           ],
         },
         frase:
-          "O A sai por um milhão e duzentos e trinta e quatro mil quinhentos e sessenta e sete reais e oitenta e nove, com entrega no dia dezesseis. O B só entrega no dia vinte e um, depois do prazo. Fecho com o A?",
+          "O A sai por um milhão e duzentos e trinta e quatro mil quinhentos e sessenta e sete reais e oitenta e nove centavos, com entrega no dia dezesseis. O B só entrega no dia vinte e um, depois do prazo. Fecho com o A?",
         ligacoes: [LIGACAO_A, LIGACAO_B_FORA],
       },
     },
@@ -233,7 +233,7 @@ export const VOZ: Record<string, FixtureVoz> = {
     },
     latencias: LATENCIAS_LONGAS,
     turnos: TURNOS_LONGOS,
-    status: "Sessão encerrada. Agente A3F9C1E7B2D84F6A9C0E1B2D3F4A5B6C.",
+    status: "Sessão encerrada.",
   },
 
   // Pedido pela metade: produto técnico, local e observação longos, três campos faltando, e o erro da Agora.
@@ -304,7 +304,7 @@ export const VOZ: Record<string, FixtureVoz> = {
             { id: "b", nome: NOME_CURTO, marcas: ["sem_oferta"], motivo: "não atendeu" },
           ],
         },
-        frase: "O A sai por catorze mil duzentos e oitenta e sete reais e cinquenta, com entrega na terça. O B não atendeu. Fecho com o A?",
+        frase: "O A sai por catorze mil duzentos e oitenta e sete reais e cinquenta centavos, com entrega na terça. O B não atendeu. Fecho com o A?",
         ligacoes: [
           {
             fornecedor: { id: "a", nome: "Distribuidora Boa Vista" },

@@ -3,6 +3,7 @@ import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { Resumo } from "@/lib/resumo";
+import { contagem } from "@/lib/utils";
 
 type Turno = { turno: number; inicio: string; fim: string; e2e_ms: number | null; segmentos: Record<string, number> };
 
@@ -64,27 +65,28 @@ export function CartaoLatencia({ navegador, agora }: Props) {
 
       {agora?.resumo && navegador ? (
         <p className="mt-4 rounded-xl bg-surface-accent px-4 py-3 text-sm tabular-nums">
-          No navegador, com a rede e o silêncio que o agente espera: {ms(navegador.media_ms)} ms em média ({navegador.n}{" "}
-          respostas).
+          No navegador, com a rede e o silêncio que o agente espera: {ms(navegador.media_ms)} ms em média (
+          {contagem(navegador.n, "resposta", "respostas")}).
         </p>
       ) : null}
 
       {agora?.turnos.length ? (
-        <div className="mt-4 max-h-48 overflow-y-auto">
+        // Uma linha por turno: as partes não quebram (a tabela rola de lado), e a caixa mostra ~6 turnos.
+        <div className="mt-4 max-h-48 overflow-auto">
           <table data-slot="table" className="w-full text-[13px] tabular-nums">
             <thead className="text-left text-muted-foreground">
               <tr>
-                <th className="py-1.5 font-medium">Turno</th>
-                <th className="py-1.5 font-medium">Total</th>
-                <th className="py-1.5 font-medium">Partes (ms)</th>
+                <th className="py-1.5 pr-4 font-medium">Turno</th>
+                <th className="py-1.5 pr-4 font-medium whitespace-nowrap">Total (ms)</th>
+                <th className="py-1.5 font-medium whitespace-nowrap">Partes (ms)</th>
               </tr>
             </thead>
             <tbody>
               {agora.turnos.map((t) => (
                 <tr key={t.turno} className="border-t border-border-muted">
-                  <td className="py-1.5">{t.turno}</td>
-                  <td className="py-1.5 font-semibold">{t.e2e_ms ?? "–"}</td>
-                  <td className="py-1.5 text-muted-foreground">
+                  <td className="py-1.5 pr-4">{t.turno}</td>
+                  <td className="py-1.5 pr-4 font-semibold whitespace-nowrap">{t.e2e_ms === null ? "–" : ms(t.e2e_ms)}</td>
+                  <td className="py-1.5 whitespace-nowrap text-muted-foreground">
                     {Object.entries(t.segmentos)
                       .map(([k, v]) => `${k} ${v}`)
                       .join(" · ")}
@@ -98,8 +100,8 @@ export function CartaoLatencia({ navegador, agora }: Props) {
 
       <p className="mt-5 border-t border-border-muted pt-3 text-xs text-muted-foreground">
         {agora?.resumo
-          ? `n = ${agora.resumo.n} turnos de voz, medidos pela Agora (e2e_latency_ms).`
-          : `n = ${navegador?.n ?? 0} respostas. Do último som da sua fala até o primeiro som do agente, medido no navegador.`}
+          ? `n = ${contagem(agora.resumo.n, "turno", "turnos")} de voz, medidos pela Agora (e2e_latency_ms).`
+          : `n = ${contagem(navegador?.n ?? 0, "resposta", "respostas")}. Do último som da sua fala até o primeiro som do agente, medido no navegador.`}
       </p>
     </Card>
   );

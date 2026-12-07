@@ -58,8 +58,9 @@ export function ChamadaHero({ estado, usuarioFalando, agenteFalando, status, err
   const Icone = estado === "conectando" ? CircleNotch : aberta ? PhoneDisconnect : Microphone;
 
   return (
-    <Card className="rounded-3xl p-8">
-      <div className="flex items-center gap-7">
+    <Card className="rounded-3xl p-5 sm:p-8">
+      {/* Abaixo de sm, o botão fica em cima e o texto ganha a largura toda. */}
+      <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-7">
         <button
           data-slot="button"
           type="button"
@@ -75,7 +76,7 @@ export function ChamadaHero({ estado, usuarioFalando, agenteFalando, status, err
           <Icone weight="fill" className={cn("size-11", estado === "conectando" && "animate-spin")} />
         </button>
 
-        <div className="min-w-0 flex-1">
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
           <div className="mb-1 flex items-center gap-2">
             {aberta ? (
               <Badge variant="status" tone="success" size="md">

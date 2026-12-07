@@ -44,11 +44,28 @@ const SELO: Record<MarcaOferta, { rotulo: string; tone: "success" | "warning" | 
   sem_oferta: { rotulo: "Sem oferta", tone: "neutral" },
 };
 
+// ~0,52 em por caractere nesta fonte, com tracking -0,02em: o total ocupa a largura do cartão no máximo.
+const tamanhoDoTotal = (n?: number) => {
+  const texto = n === undefined ? "—" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: Number.isInteger(n) ? 0 : 2 });
+  return `min(30px, calc(100cqi / ${(texto.length * 0.52).toFixed(2)}))`;
+};
+
+const normal = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9 ]/gi, "")
+    .trim()
+    .toLowerCase();
+
 /** Uma oferta como cartão: total grande, as condições e os selos da comparação. */
 export function CartaoOferta({ oferta: o, fechada, onAprovar }: Props) {
   const recomendada = o.marcas.includes("recomendada");
   const descartada = o.marcas.some((m) => m !== "recomendada");
   const s = SITUACAO[o.situacao];
+  const semOferta = o.marcas.includes("sem_oferta");
+  // O motivo só aparece quando diz algo além do selo de situação ("não atendeu" ao lado de "Não atendeu" não).
+  const motivo = o.motivo && semOferta && ![s.rotulo, SELO.sem_oferta.rotulo].some((r) => normal(r) === normal(o.motivo!)) ? o.motivo : undefined;
   const linhas: [string, string | undefined][] = [
     ["Preço por unidade", o.precoUnitario],
     ["Entrega", o.entrega],
@@ -59,7 +76,7 @@ export function CartaoOferta({ oferta: o, fechada, onAprovar }: Props) {
     <article
       data-slot="card"
       className={cn(
-        "m-fade flex flex-col rounded-2xl bg-card p-4 shadow-2",
+        "m-fade @container flex flex-col rounded-2xl bg-card p-4 shadow-2",
         recomendada && "shadow-none ring-2 ring-primary",
         fechada && "bg-surface-accent",
       )}
@@ -86,12 +103,20 @@ export function CartaoOferta({ oferta: o, fechada, onAprovar }: Props) {
         </div>
       </header>
 
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className={cn("text-[30px] leading-[1.1] font-semibold tracking-[-0.02em]", descartada && "text-muted-foreground")}>
-          {o.total !== undefined ? <AnimatedNumber value={o.total} money duration={0.8} /> : <span className="text-muted-foreground">—</span>}
-        </span>
-        <span className="text-[13px] whitespace-nowrap text-muted-foreground">{o.total !== undefined ? "com frete" : ""}</span>
-      </div>
+      {/* O total nunca quebra nem trunca: quando não cabe ao lado, "com frete" desce para a linha de baixo, e
+          quando nem o número cabe (R$ 1.234.567,89 num cartão de 192 px), a fonte diminui até caber. */}
+      {/* Sem oferta, não há total: o "—" grande só repetia o selo. */}
+      {semOferta && o.total === undefined ? null : (
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-2">
+          <span
+            className={cn("leading-[1.1] font-semibold tracking-[-0.02em] whitespace-nowrap", descartada && "text-muted-foreground")}
+            style={{ fontSize: tamanhoDoTotal(o.total) }}
+          >
+            {o.total !== undefined ? <AnimatedNumber value={o.total} money duration={0.8} /> : <span className="text-muted-foreground">—</span>}
+          </span>
+          <span className="text-[13px] whitespace-nowrap text-muted-foreground">{o.total !== undefined ? "com frete" : ""}</span>
+        </div>
+      )}
       {o.precoInicial ? <p className="mt-1 text-[13px] text-muted-foreground tabular-nums">{o.precoInicial}</p> : null}
 
       {o.marcas.length > 0 && (
@@ -109,7 +134,7 @@ export function CartaoOferta({ oferta: o, fechada, onAprovar }: Props) {
           )}
         </div>
       )}
-      {o.motivo && o.marcas.includes("sem_oferta") ? <p className="mt-2 text-[13px] text-muted-foreground">{o.motivo}</p> : null}
+      {motivo ? <p className="mt-2 text-[13px] text-muted-foreground">{motivo}</p> : null}
 
       <dl className="mt-3 text-sm">
         {linhas.map(([k, v]) => (
