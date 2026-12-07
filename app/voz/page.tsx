@@ -44,10 +44,14 @@ const CAMPOS: [string, string][] = [
   ["local_entrega", "Local"],
   ["observacoes", "Observações"],
 ];
+// Em reais como no cartão de oferta: "R$ 15.000" redondo, "R$ 14.999,90" com centavos (e sem quebrar depois do "R$").
+const reais = (v: unknown) =>
+  Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: Number.isInteger(Number(v)) ? 0 : 2 });
+
 function valorCampo(k: string, t: EstadoTarefa["tarefa"]) {
   const v = t[k];
   if (v === undefined) return undefined;
-  if (k === "teto_total") return `R$ ${Number(v).toLocaleString("pt-BR")}`;
+  if (k === "teto_total") return reais(v);
   if (k === "quantidade") return Number(v).toLocaleString("pt-BR");
   if (k === "prazo_entrega") {
     const d = new Date(`${v}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" });
@@ -67,7 +71,7 @@ function resumoPedido(t: EstadoTarefa["tarefa"]) {
   return [
     `${Number(t.quantidade).toLocaleString("pt-BR")} ${un} de ${t.produto}`,
     prazo && `até ${prazo}`,
-    t.teto_total !== undefined && `teto R$ ${Number(t.teto_total).toLocaleString("pt-BR")}`,
+    t.teto_total !== undefined && `teto ${reais(t.teto_total)}`,
   ]
     .filter(Boolean)
     .join(" · ");
