@@ -837,9 +837,13 @@ const COLUNA = {
 };
 const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
 const CAMPO = { nome: ["o nome", 100], cidade: ["a cidade", 70], canal: ["o telefone ou e-mail", 160] };
-// Uma linha como objeto. Duas colunas que viram o mesmo campo («Telefone» e «E-mail» viram canal): vale o
-// primeiro valor que não estiver vazio.
-const linhaDoCsv = (keys, r) => keys.reduce((x, k, i) => ((x[k] ||= r[i]), x), {});
+// Uma linha como objeto. Duas colunas que viram o mesmo campo: vale o primeiro valor que não estiver vazio. Com
+// «Telefone» e «E-mail» preenchidos, o canal é o telefone em qualquer ordem de coluna: o agente liga.
+const linhaDoCsv = (keys, r, tel) => {
+  const x = keys.reduce((x, k, i) => ((x[k] ||= r[i]), x), {});
+  if (r[tel]) x.canal = r[tel];
+  return x;
+};
 // Tudo ou nada: com qualquer linha errada, nada entra, e a mensagem diz a linha e o campo.
 function csv(str) {
   str = str.replace(/^\uFEFF/, "");
@@ -882,6 +886,7 @@ function csv(str) {
     rows = rows.map(tira);
   }
   const keys = cab.map((k) => COLUNA[semAcento(k)]);
+  const tel = cab.findIndex((k) => semAcento(k) === "telefone");
   const faltam = ["nome", "cidade", "uf", "canal"].filter((k) => !keys.includes(k));
   const errada = keys.indexOf(undefined);
   if (faltam.length || errada >= 0)
@@ -901,7 +906,7 @@ function csv(str) {
       );
       continue;
     }
-    const x = linhaDoCsv(keys, r);
+    const x = linhaDoCsv(keys, r, tel);
     for (const [k, [nome, max]] of Object.entries(CAMPO)) {
       if (!x[k]) erros.push(`Linha ${r.linha}: falta ${nome}.`);
       else if (x[k].length > max) erros.push(`Linha ${r.linha}: ${nome} passa de ${max} caracteres.`);
@@ -913,7 +918,7 @@ function csv(str) {
     throw Error(
       `Nada foi importado. ${erros.slice(0, 3).join(" ")}${erros.length > 3 ? ` E mais ${erros.length - 3} ${erros.length - 3 === 1 ? "erro" : "erros"}.` : ""}`,
     );
-  return rows.map((r) => linhaDoCsv(keys, r));
+  return rows.map((r) => linhaDoCsv(keys, r, tel));
 }
 async function submit(f) {
   const v = Object.fromEntries(new FormData(f)),
