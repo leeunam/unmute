@@ -9,6 +9,16 @@
 // aprovacao pode ser uma lista JSON de falas do produtor na volta, ex.: '["E o frete?", "Fecha com o B.", "Fecha."]'.
 const [n = "1", aprovacao = "Fecha."] = process.argv.slice(2);
 const URL = "http://localhost:3000";
+
+// Próxima quarta, quinta e sexta a partir de hoje em São Paulo, com a mesma regra de lib/tarefa.ts
+// (o dia da semana falado é sempre o próximo, de 1 a 7 dias à frente). Antes eram datas fixas de novembro.
+function proximoDia(diaDaSemana) {
+  const [a, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).split("-").map(Number);
+  const hoje = new Date(Date.UTC(a, m - 1, d));
+  const delta = (diaDaSemana - hoje.getUTCDay() + 7) % 7 || 7;
+  return new Date(hoje.getTime() + delta * 864e5).toISOString().slice(0, 10);
+}
+const QUARTA = proximoDia(3), SEXTA = proximoDia(5);
 const AUTH = { "Content-Type": "application/json", Authorization: `Bearer ${process.env.LLM_PROXY_SECRET}` };
 
 const PRODUTOR = [
@@ -91,9 +101,9 @@ for (let r = 1; r <= Number(n); r++) {
   const marcas = (id) => e.compra.comparacao?.avaliadas.find((a) => a.id === id)?.marcas ?? [];
   confere(e.compra.estado === "OFERTAS_COLETADAS", `depois de B: ${e.compra.estado}`);
   confere(oferta("a").total_com_frete === 14200, `A total ${oferta("a").total_com_frete}, esperava 14200`);
-  confere(oferta("a").prazo_entrega === "2026-11-25", `A prazo ${oferta("a").prazo_entrega}`);
+  confere(oferta("a").prazo_entrega === QUARTA, `A prazo ${oferta("a").prazo_entrega}`);
   confere(oferta("b").total_com_frete < 14200, `B total ${oferta("b").total_com_frete}, esperava < 14200`);
-  confere(oferta("b").prazo_entrega === "2026-11-27", `B prazo ${oferta("b").prazo_entrega}`);
+  confere(oferta("b").prazo_entrega === SEXTA, `B prazo ${oferta("b").prazo_entrega}`);
   confere(e.compra.comparacao?.recomendada === "a", `recomendada ${e.compra.comparacao?.recomendada}`);
   confere(marcas("b").includes("fora_do_prazo"), `B marcas ${marcas("b")}`);
 

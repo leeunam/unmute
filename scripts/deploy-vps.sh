@@ -39,9 +39,12 @@ fi
 [ -n "$CHAVES" ] || { echo "  sem FEITA_API_KEYS nem FEITA_API_KEY no .env.local" >&2; exit 1; }
 echo "  FEITA_API_KEYS: $(echo "$CHAVES" | tr ',' '\n' | cut -c1-8 | sed 's/$/…/' | paste -sd' ' -)"
 {
-  grep -E '^[A-Z_]+=' .env.local | grep -vE '^(PUBLIC_URL|FEITA_API_KEYS|FEITA_API_KEY_DEMO|FEITA_API_KEY_RESERVA)='
+  grep -E '^[A-Z_]+=' .env.local | grep -vE '^(CAMPO_DB|CAMPO_HTTPS|PUBLIC_URL|FEITA_API_KEYS|FEITA_API_KEY_DEMO|FEITA_API_KEY_RESERVA)='
   echo "FEITA_API_KEYS=$CHAVES"
   echo "PUBLIC_URL=https://$DOMINIO"
+  # Painel de compras: o SQLite fica no volume /data, que sobrevive a cada deploy; o cookie sai Secure atrás do Traefik.
+  echo "CAMPO_DB=/data/campo.sqlite"
+  echo "CAMPO_HTTPS=1"
 } |
   remoto 'mkdir -p /root/desenrola && umask 077 && cat > /root/desenrola/app.env'
 
@@ -53,6 +56,7 @@ remoto bash -s <<REMOTO
 set -e
 docker service rm desenrola_app >/dev/null 2>&1 && sleep 3 || true
 docker service create -q --name desenrola_app --network easypanel --replicas 1 \
+  --mount type=volume,source=desenrola_campo,target=/data \
   --env-file /root/desenrola/app.env \
   --dns 1.1.1.1 --dns 8.8.8.8 \
   --label criado-por=claude-fora-do-easypanel --label projeto=desenrola-agro \

@@ -87,7 +87,9 @@ test("sem oferta: indisponível e recusada são descartadas com o motivo", () =>
   assert.equal(fraseRecomendacao(c, HOJE), "O A não tem oferta: sem estoque. O B não atendeu. Nenhum serviu. Quer que eu cancele a compra?");
 });
 
-test("máquina de estados: A termina → B toca; B termina → ofertas coletadas → aprovação → fechada", () => {
+test("máquina de estados: A termina → B toca; B termina → ofertas coletadas → aprovação → fechada", (t) => {
+  // O pedido de exemplo é "até quinta"; fixe o sábado da rodada, o mesmo das duas ofertas.
+  t.mock.timers.enable({ apis: ["Date"], now: HOJE.getTime() });
   resetar();
   resetarCompra();
   assert.equal(compra().estado, "CRIADA");
@@ -98,6 +100,7 @@ test("máquina de estados: A termina → B toca; B termina → ofertas coletadas
   avancar(); // A ainda não terminou
   assert.equal(compra().estado, "LIGANDO_A");
   const a = ligacao("a")!;
+  assert.equal(a.pedido.prazo_entrega, PRAZO);
   a.oferta = oferta(14200, "2026-11-25");
   finalizar(a, "oferta coletada");
   avancar();

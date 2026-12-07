@@ -332,9 +332,13 @@ export default function Home() {
             </a>
           ))}
         </nav>
+        {/* Discreto de propósito: a demo da banca é a voz; o painel de compras fica a um clique. */}
+        <a href="/painel" className="self-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+          Painel de compras
+        </a>
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:gap-8">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:gap-8">
         <div className="space-y-6">
           <ChamadaHero
             estado={estado}

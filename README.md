@@ -57,6 +57,10 @@ A voz aparece dos dois lados, e não por moda. O fornecedor continua atendendo o
 |---|---|
 | ![Tela do produtor com as duas ofertas e a recomendação](docs/prints/produtor-aprovacao.png) | ![Celular do fornecedor recebendo a ligação do agente](docs/prints/fornecedor-tocando.png) |
 
+## Painel de compras
+
+O painel abre em `/painel`, com um link discreto na tela de voz. A raiz do domínio continua sendo a demo de voz. O painel tem acessos de cooperativa e de produtor: a cooperativa cadastra e importa clientes (produtores), e o produtor cadastra e importa fornecedores, busca fornecedores por região e aprova propostas com frete e prazo. Esses registros ficam em SQLite. A compra por voz ainda roda em memória, num fluxo separado do painel. Para rodar só o painel, sem credenciais de voz, use Node 22.13+ e `npm run painel`. Consulte o [guia de ensaio](docs/banca/OPERACAO.md).
+
 ## Como testar a demo
 
 1. Abra [desenrola.daviduarte.com.br](https://desenrola.daviduarte.com.br) no computador, de fone, e permita o microfone.
@@ -188,7 +192,7 @@ O Aegro mostra preços de notas fiscais passadas. Na Agrofy, o produtor pede cot
 
 Agora RTC e Agora Conversational AI Engine · Deepgram nova-3 (pt-BR) e Cartesia sonic-3.6, gerenciados pela Agora · Gemini 3.5 Flash Lite pelo gateway da feita.ai · Next.js e Vercel AI SDK, com as tools validadas em zod · deploy em Docker numa VPS.
 
-Para rodar localmente, você precisa de Node 20 ou mais novo, do `cloudflared` e de contas na Agora e na feita.ai. O `ffmpeg` é opcional e só serve para os testes com áudio gravado.
+Para rodar localmente, você precisa de Node 22.13 ou mais novo, do `cloudflared` e de contas na Agora e na feita.ai. O `ffmpeg` é opcional e só serve para os testes com áudio gravado.
 
 ```bash
 npm install

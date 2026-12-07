@@ -6,3 +6,11 @@ next-env.d.ts
 .DS_Store
 .env*
 !.env.example
+
+dados/
+# Bancos do painel (SQLite): nunca no repositório público.
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.db
+*.db-*
