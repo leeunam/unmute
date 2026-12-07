@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { ChatCircleDots } from "@phosphor-icons/react/dist/ssr";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ChatBubble } from "@/components/ui/chat-bubble";
+import { contagem } from "@/lib/utils";
 
 export type Fala = { quem: string; texto: string };
 
@@ -28,7 +29,7 @@ export function ConversaAoVivo({ falas, eu = "produtor", nomes = { produtor: "Vo
     <Card>
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle>{titulo}</CardTitle>
-        <CardDescription className="tabular-nums">{falas.length > 0 ? `${falas.length} falas` : ""}</CardDescription>
+        <CardDescription className="tabular-nums">{falas.length > 0 ? contagem(falas.length, "fala", "falas") : ""}</CardDescription>
       </CardHeader>
       <div ref={lista} className="mx-3 mb-3 flex max-h-[560px] min-h-[220px] flex-col gap-2.5 overflow-y-auto rounded-2xl bg-background p-4">
         {falas.length === 0 ? (

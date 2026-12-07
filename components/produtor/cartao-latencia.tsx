@@ -3,6 +3,7 @@ import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { Resumo } from "@/lib/resumo";
+import { contagem } from "@/lib/utils";
 
 type Turno = { turno: number; inicio: string; fim: string; e2e_ms: number | null; segmentos: Record<string, number> };
 
@@ -64,8 +65,8 @@ export function CartaoLatencia({ navegador, agora }: Props) {
 
       {agora?.resumo && navegador ? (
         <p className="mt-4 rounded-xl bg-surface-accent px-4 py-3 text-sm tabular-nums">
-          No navegador, com a rede e o silêncio que o agente espera: {ms(navegador.media_ms)} ms em média ({navegador.n}{" "}
-          respostas).
+          No navegador, com a rede e o silêncio que o agente espera: {ms(navegador.media_ms)} ms em média (
+          {contagem(navegador.n, "resposta", "respostas")}).
         </p>
       ) : null}
 
@@ -98,8 +99,8 @@ export function CartaoLatencia({ navegador, agora }: Props) {
 
       <p className="mt-5 border-t border-border-muted pt-3 text-xs text-muted-foreground">
         {agora?.resumo
-          ? `n = ${agora.resumo.n} turnos de voz, medidos pela Agora (e2e_latency_ms).`
-          : `n = ${navegador?.n ?? 0} respostas. Do último som da sua fala até o primeiro som do agente, medido no navegador.`}
+          ? `n = ${contagem(agora.resumo.n, "turno", "turnos")} de voz, medidos pela Agora (e2e_latency_ms).`
+          : `n = ${contagem(navegador?.n ?? 0, "resposta", "respostas")}. Do último som da sua fala até o primeiro som do agente, medido no navegador.`}
       </p>
     </Card>
   );
