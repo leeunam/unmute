@@ -76,6 +76,15 @@ const NUMEROS: { valor: string; unidade?: string; rotulo: string }[] = [
 const emDoValor = (v: string) =>
   [...v].reduce((s, c) => s + (/\d/.test(c) ? 0.4 : /[.,]/.test(c) ? 0.19 : c === " " ? 0.1 : /[–-]/.test(c) ? 0.3 : 0.45), 0);
 
+// A última capacidade, quando sobra sozinha numa linha da grade, ocupa a linha inteira: a borda de baixo fecha a
+// grade de ponta a ponta, e o texto fica na largura de uma coluna. Duas colunas (sm) e três (lg), cada uma no seu
+// intervalo, para as regras não brigarem.
+const ULTIMA_CAPACIDADE = [
+  "sm:max-lg:last:odd:col-span-2 sm:max-lg:last:odd:[&>*]:max-w-[calc(50%-12px)]",
+  "lg:last:[&:nth-child(3n+1)]:col-span-3 lg:last:[&:nth-child(3n+1)]:[&>*]:max-w-[calc(33.333%-21.33px)]",
+  "lg:last:[&:nth-child(3n+2)]:col-span-2 lg:last:[&:nth-child(3n+2)]:[&>*]:max-w-[calc(50%-32px)]",
+].join(" ");
+
 const REGRAS = [
   "Diz que é uma inteligência artificial logo no alô.",
   "Não sabe o seu teto: leva só uma meta de preço.",
@@ -420,7 +429,10 @@ export default async function Landing({ searchParams }: { searchParams: Busca })
             {capacidades.map((c) => {
               const I = ICONE_CAPACIDADE[c.id] ?? Plant;
               return (
-                <li key={c.id} className="flex flex-col border-b border-border py-8 sm:px-6 sm:odd:pl-0 lg:px-8 lg:odd:pl-8 lg:[&:nth-child(3n+1)]:pl-0 lg:[&:nth-child(3n)]:pr-0">
+                <li
+                  key={c.id}
+                  className={`flex flex-col border-b border-border py-8 sm:px-6 sm:odd:pl-0 lg:px-8 lg:odd:pl-8 lg:[&:nth-child(3n+1)]:pl-0 lg:[&:nth-child(3n)]:pr-0 ${ULTIMA_CAPACIDADE}`}
+                >
                   <I weight="duotone" className="size-7 text-campo-2" />
                   <h3 className="mt-4 text-[17px] leading-snug font-semibold">{c.titulo}</h3>
                   <p className="mt-2 flex-1 text-[15px] leading-relaxed text-palha">{c.frase}</p>
