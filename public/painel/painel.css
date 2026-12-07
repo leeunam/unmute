@@ -264,6 +264,11 @@ button:hover,
 .row:last-child {
   border-bottom: 0;
 }
+/* Os resultados de uma busca ficam numa caixa própria: se algo vem depois dela no cartão, a última linha mantém a
+   borda, como quando as linhas eram filhas diretas do cartão. */
+[data-resultados]:not(:last-child) > .row:last-child {
+  border-bottom: 1px solid var(--line);
+}
 .row .bar,
 .pair {
   justify-content: space-between;

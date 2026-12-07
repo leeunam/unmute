@@ -28,7 +28,8 @@ let st = {},
   timer,
   view = 0,
   busy = false,
-  filtros = {};
+  filtros = {},
+  listas = {};
 function say(t) {
   clearTimeout(timer);
   $("#notice").textContent = t;
@@ -205,18 +206,29 @@ const pedidoRow = (x) =>
     "</div>",
   );
 // Lista longa (1.000 cooperados, clientes ou fornecedores): busca por nome e os 50 primeiros, com "Mostrar mais".
-// A busca aparece a partir de 10 itens; o filtro de cada lista fica em `filtros` até sair da conta.
+// A busca aparece a partir de 10 itens; o filtro de cada lista fica em `filtros` até sair da conta. Cada tecla
+// redesenha só os resultados (`resultados`), abaixo do campo: o campo é o mesmo, com o foco, o cursor e o acento
+// que estiver sendo composto.
 const POR_PAGINA = 50;
 function listaLonga(chave, itens, textoDe, linha, vazio, rotulo) {
   if (!itens.length) return vazio;
   const f = (filtros[chave] ??= { q: "", n: POR_PAGINA });
-  const q = semAcento(f.q);
-  const achados = q ? itens.filter((x) => semAcento(textoDe(x)).includes(q)) : itens;
-  const resto = achados.length - f.n;
+  listas[chave] = { itens, textoDe, linha, rotulo };
   return html(
     itens.length >= 10
       ? `<label class="filtro">Buscar ${rotulo.um}<input type="search" data-filtro="${chave}" value="${esc(f.q)}" placeholder="${rotulo.dica}" autocomplete="off"></label>`
       : "",
+    `<div data-resultados="${chave}">${resultados(chave)}</div>`,
+  );
+}
+function resultados(chave) {
+  const { itens, textoDe, linha, rotulo } = listas[chave],
+    f = filtros[chave];
+  // O acento da tecla morta (˜ ´ ^ ` ¨) aparece sozinho no campo enquanto a composição não termina: não conta.
+  const q = semAcento(f.q).replace(/[~˜´`^ˆ¨]/g, "");
+  const achados = q ? itens.filter((x) => semAcento(textoDe(x)).includes(q)) : itens;
+  const resto = achados.length - f.n;
+  return html(
     q && achados.length ? `<p class="muted">${conta(achados.length, rotulo.achado[0], rotulo.achado[1])} de ${itens.length.toLocaleString("pt-BR")}.</p>` : "",
     achados.slice(0, f.n).map(linha),
     q && !achados.length ? `<p class="empty">Nenhum resultado para «${esc(f.q)}».</p>` : "",
@@ -636,7 +648,8 @@ const convite = () =>
 const telas = { inicio: dashboard, contatos, busca: localSearch, nova: newOrder, order, convite };
 function draw() {
   view++;
-  // Redesenhar troca o HTML: quem estava digitando numa busca de lista continua no mesmo ponto.
+  // A busca não passa por aqui (troca só os resultados). Mas a consulta de 2 s e o «Mostrar mais» redesenham o
+  // painel todo: quem estava com o cursor numa busca de lista continua no mesmo ponto.
   const foco = document.activeElement?.dataset?.filtro,
     cursor = document.activeElement?.selectionStart;
   queueMicrotask(() => {
@@ -687,6 +700,7 @@ function draw() {
 }
 function reset() {
   filtros = {};
+  listas = {};
   results = null;
   active = null;
   invite = "";
@@ -976,12 +990,16 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-act]");
   if (t) work(t, () => act(t));
 });
-// Acento com tecla morta (Mac) e teclado do celular (o Gboard compõe a palavra inteira): redesenhar no meio da
-// composição troca o campo e solta o acento sozinho ("irm~ãos"). A busca espera a composição terminar.
+// A busca troca só os resultados, e o campo fica: filtra letra a letra, também no meio de uma composição (tecla
+// morta no Mac, o Gboard compondo a palavra inteira). Só a consulta de 2 s, que redesenha o painel todo, espera a
+// composição terminar (`compondo`).
 let compondo = false;
 const buscar = (i) => {
-  filtros[i.dataset.filtro] = { q: i.value, n: POR_PAGINA };
-  draw();
+  const chave = i.dataset.filtro,
+    alvo = document.querySelector(`[data-resultados="${chave}"]`);
+  filtros[chave] = { q: i.value, n: POR_PAGINA };
+  if (alvo && listas[chave]) alvo.innerHTML = resultados(chave);
+  else draw();
 };
 document.addEventListener("compositionstart", (e) => {
   if (e.target.closest?.("[data-filtro]")) compondo = true;
@@ -994,7 +1012,7 @@ document.addEventListener("compositionend", (e) => {
 });
 document.addEventListener("input", (e) => {
   const i = e.target.closest?.("[data-filtro]");
-  if (i && !e.isComposing && !compondo) buscar(i);
+  if (i) buscar(i);
 });
 document.addEventListener("submit", (e) => {
   const f = e.target;
