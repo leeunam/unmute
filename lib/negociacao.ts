@@ -10,7 +10,7 @@
 // produto (portal/voz.mjs). Quando o fornecedor pede mais que isso, o código lembra, uma vez por ligação.
 import { z } from "zod";
 import { fornecedor, type Fornecedor } from "./fornecedores";
-import { dataFalada, estado as estadoTarefa, normalizarPrazo, porExtenso } from "./tarefa";
+import { dataFalada, estado as estadoTarefa, noMeioDaFrase, normalizarPrazo, porExtenso, reaisFalado } from "./tarefa";
 
 export type Pedido = {
   produto: string;
@@ -162,7 +162,7 @@ export function saudacao(l: Ligacao) {
   const p = l.pedido;
   return (
     `Alô, bom dia! Aqui é o assistente de inteligência artificial do Desenrola Agro, ligando em nome de um produtor da região. ` +
-    `Ele precisa de ${porExtenso(p.quantidade)} ${p.unidade} de ${p.produto}, entregue até ${dataFalada(p.prazo_entrega)}. ` +
+    `Ele precisa de ${porExtenso(p.quantidade)} ${p.unidade} de ${noMeioDaFrase(p.produto)}, entregue até ${dataFalada(p.prazo_entrega)}. ` +
     `Quanto o senhor faz o ${singular(p.unidade)}?`
   );
 }
@@ -304,13 +304,7 @@ export function lembrarUltimaCompra(l: Ligacao, hoje = new Date()) {
   return `Da última vez o senhor fez ${precoCurto(u.unitario)} o ${singular(l.pedido.unidade)}, ${mesFalado(u.data, hoje)}. Consegue chegar perto disso?`;
 }
 
-/** Valor em reais falado: 6.1 → "seis reais e dez", 12200 → "doze mil e duzentos reais". */
-export function reaisFalado(n: number) {
-  const inteiro = Math.floor(n);
-  const cent = Math.round((n - inteiro) * 100);
-  const r = `${porExtenso(inteiro)} ${inteiro === 1 ? "real" : "reais"}`;
-  return cent ? `${r} e ${porExtenso(cent)}` : r;
-}
+export { reaisFalado };
 
 function leitura(l: Ligacao) {
   const o = l.oferta;
