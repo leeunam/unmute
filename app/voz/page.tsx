@@ -279,7 +279,9 @@ export default function Home() {
         }
         if (!res.ok) setErro(dados.erro ?? `Falha ao buscar turnos (${res.status})`);
       }
-      setStatus(`Sessão encerrada. Agente ${s.agentId}.`);
+      // O id do agente só serve para depurar: vai para o console, não para a tela.
+      console.info("Sessão encerrada. Agente", s.agentId);
+      setStatus("Sessão encerrada.");
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
     } finally {

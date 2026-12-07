@@ -168,7 +168,9 @@ export default function Fornecedor() {
         break;
       }
     }
-    setStatus(`Sessão encerrada. Agente ${s.agentId}.`);
+    // O id do agente só serve para depurar: vai para o console, não para a tela.
+    console.info("Sessão encerrada. Agente", s.agentId);
+    setStatus("Sessão encerrada.");
   }
 
   // ?auto=N: atende sozinho quando tocar e desliga depois de N s (scripts/rodada.mjs).

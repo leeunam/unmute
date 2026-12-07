@@ -47,7 +47,7 @@ export const FORNECEDOR: Record<string, FixtureFornecedor> = {
     fase: "fim",
     segundos: 767,
     agenteFalando: false,
-    status: "Sessão encerrada. Agente A3F9C1E7B2D84F6A9C0E1B2D3F4A5B6C.",
+    status: "Sessão encerrada.",
     erro: "",
     turnos: {
       turnos: TURNOS,

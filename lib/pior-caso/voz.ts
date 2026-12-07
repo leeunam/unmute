@@ -233,7 +233,7 @@ export const VOZ: Record<string, FixtureVoz> = {
     },
     latencias: LATENCIAS_LONGAS,
     turnos: TURNOS_LONGOS,
-    status: "Sessão encerrada. Agente A3F9C1E7B2D84F6A9C0E1B2D3F4A5B6C.",
+    status: "Sessão encerrada.",
   },
 
   // Pedido pela metade: produto técnico, local e observação longos, três campos faltando, e o erro da Agora.
