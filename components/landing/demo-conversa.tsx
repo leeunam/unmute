@@ -4,7 +4,7 @@
 // ligações (no celular do fornecedor, ao lado) e o "fecha". Os números são os do caso da demo
 // (scripts/compra.test.ts): 2.000 litros, A a R$ 14.200 na quarta, B mais barato na sexta, teto de 15 mil.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Plant, SealCheck } from "@phosphor-icons/react/dist/ssr";
+import { PhoneCall, Plant, SealCheck } from "@phosphor-icons/react/dist/ssr";
 import { Celular, type ModoCelular } from "@/components/fornecedor/celular";
 import { EtapasCompra, type EtapaCompra } from "@/components/produtor/etapas-compra";
 import { Recomendacao } from "@/components/produtor/recomendacao";
@@ -35,17 +35,18 @@ const ITENS: Item[] = [
 ];
 
 type Celulares = { modo: ModoCelular; fornecedor: "A" | "B"; parado?: string };
-type Quadro = { itens: number; etapa: EtapaCompra; celular: Celulares; ms: number };
+// nota: a linha da ligação na conversa, que anda junto com o celular (abaixo de 1280 px é ela que mostra a ligação).
+type Quadro = { itens: number; etapa: EtapaCompra; celular: Celulares; ms: number; nota?: string };
 
 const QUADROS: Quadro[] = [
   { itens: 1, etapa: "pedido", celular: { modo: "parado", fornecedor: "A", parado: "Sem chamadas" }, ms: 1900 },
   { itens: 2, etapa: "pedido", celular: { modo: "parado", fornecedor: "A", parado: "Sem chamadas" }, ms: 1300 },
   { itens: 3, etapa: "pedido", celular: { modo: "parado", fornecedor: "A", parado: "Sem chamadas" }, ms: 1500 },
   { itens: 4, etapa: "pedido", celular: { modo: "parado", fornecedor: "A", parado: "Sem chamadas" }, ms: 3000 },
-  { itens: 5, etapa: "ligando_a", celular: { modo: "tocando", fornecedor: "A" }, ms: 1500 },
-  { itens: 5, etapa: "ligando_a", celular: { modo: "em_ligacao", fornecedor: "A" }, ms: 2600 },
-  { itens: 5, etapa: "ligando_b", celular: { modo: "tocando", fornecedor: "B" }, ms: 1500 },
-  { itens: 5, etapa: "ligando_b", celular: { modo: "em_ligacao", fornecedor: "B" }, ms: 2600 },
+  { itens: 6, etapa: "ligando_a", celular: { modo: "tocando", fornecedor: "A" }, ms: 1500, nota: "Ligando para o A…" },
+  { itens: 6, etapa: "ligando_a", celular: { modo: "em_ligacao", fornecedor: "A" }, ms: 2600, nota: "Negociando com o A" },
+  { itens: 6, etapa: "ligando_b", celular: { modo: "tocando", fornecedor: "B" }, ms: 1500, nota: "Ligando para o B…" },
+  { itens: 6, etapa: "ligando_b", celular: { modo: "em_ligacao", fornecedor: "B" }, ms: 2600, nota: "Negociando com o B" },
   { itens: 7, etapa: "aprovacao", celular: { modo: "parado", fornecedor: "B", parado: "Ligação encerrada" }, ms: 3600 },
   { itens: 8, etapa: "aprovacao", celular: { modo: "parado", fornecedor: "B", parado: "Ligação encerrada" }, ms: 900 },
   { itens: 9, etapa: "fechada", celular: { modo: "parado", fornecedor: "B", parado: "Ligação encerrada" }, ms: 4200 },
@@ -54,7 +55,7 @@ const FINAL = QUADROS.length - 1;
 
 const nada = () => {};
 
-function Conteudo({ item }: { item: Item }) {
+function Conteudo({ item, nota }: { item: Item; nota?: string }) {
   if (item.tipo === "fala")
     return (
       <ChatBubble direction={item.quem === "produtor" ? "outbound" : "inbound"} signature={item.quem === "produtor" ? "Você" : "Agente"}>
@@ -63,8 +64,14 @@ function Conteudo({ item }: { item: Item }) {
     );
   if (item.tipo === "nota")
     return (
-      <p className="self-center rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-        Ligou para o A e para o B
+      <p
+        className={cn(
+          "m-fade flex items-center gap-1.5 self-center rounded-full px-3 py-1 text-xs font-medium",
+          nota ? "bg-surface-accent-hover text-primary-ink" : "bg-muted text-muted-foreground",
+        )}
+      >
+        <PhoneCall weight={nota ? "fill" : "regular"} className="size-3.5" />
+        {nota ?? "Ligou para o A e para o B"}
       </p>
     );
   if (item.tipo === "recomendacao") return <Recomendacao frase={FRASE} />;
@@ -177,7 +184,7 @@ export function DemoConversa() {
           >
             {ITENS.map((item, i) => (
               <div key={i} data-on={i < quadro.itens} className="passo-mock flex flex-col">
-                <Conteudo item={item} />
+                <Conteudo item={item} nota={quadro.nota} />
               </div>
             ))}
           </div>
@@ -189,7 +196,14 @@ export function DemoConversa() {
       </div>
 
       {/* O celular do fornecedor, no tamanho real da tela /fornecedor, reduzido: a caixa tem o tamanho final. */}
-      <div aria-hidden className="pointer-events-none absolute -right-6 bottom-6 hidden w-[166px] xl:block">
+      {/* Tela escura enquanto não há ligação: acende quando o agente liga, junto com a linha da conversa. */}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute -right-6 bottom-6 hidden w-[166px] transition-[filter] duration-500 xl:block",
+          c.modo === "parado" && "brightness-[0.6]",
+        )}
+      >
         <div className="relative h-[338px]">
           <div className="absolute top-0 left-0 origin-top-left scale-[0.4545]">
           <Celular
