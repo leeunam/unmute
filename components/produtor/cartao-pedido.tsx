@@ -33,7 +33,7 @@ export function CartaoPedido({ campos, completa, resumo }: Props) {
   const ordem = campos ? [...campos.filter((c) => !c.largo), ...campos.filter((c) => c.largo)] : null;
   return (
     <Card>
-      <CardHeader className="flex-row items-center gap-3">
+      <CardHeader className="flex-row flex-wrap items-center gap-3">
         <span className="grid size-9 place-items-center rounded-[10px] bg-surface-accent text-primary-ink">
           <Basket weight="duotone" className="size-5" />
         </span>
@@ -44,8 +44,8 @@ export function CartaoPedido({ campos, completa, resumo }: Props) {
               Completo
             </Badge>
           ) : faltam.length > 0 ? (
-            // A lista do que falta é longa: quebra a linha no celular em vez de passar da tela.
-            <Badge variant="status" tone="warning" size="md" className="min-w-0 whitespace-normal">
+            // A lista do que falta é longa: no celular desce para a linha de baixo e quebra dentro do selo, que cresce.
+            <Badge variant="status" tone="warning" size="md" className="h-auto min-w-0 py-0.5 whitespace-normal">
               Falta {faltam.join(", ")}
             </Badge>
           ) : (
