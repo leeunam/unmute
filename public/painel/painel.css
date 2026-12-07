@@ -271,6 +271,18 @@ button:hover,
 .pair {
   align-items: flex-start;
 }
+/* Nome e valor de uma proposta: o valor fica sempre na coluna da direita, para comparar as propostas de cima
+   a baixo; o nome longo quebra na coluna da esquerda em vez de empurrar o valor para a linha de baixo. */
+.pair.valor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.pair .valor {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
 .row p,
 .row small {
   display: block;
@@ -298,7 +310,8 @@ button:hover,
   gap: 12px;
   margin: 14px 0;
 }
-.form label {
+.form label,
+.filtro {
   font-size: 0.92rem;
   font-weight: 640;
   display: grid;
@@ -306,7 +319,8 @@ button:hover,
 }
 .form input,
 .form select,
-.form textarea {
+.form textarea,
+.filtro input {
   font: inherit;
   background: #fff;
   border: 1px solid #aebdad;
@@ -345,6 +359,13 @@ button:hover,
 .empty {
   padding: 18px 0;
   color: var(--mut);
+}
+/* Lista longa: a busca em cima e o "Mostrar mais" embaixo (painel.js, listaLonga). */
+.filtro {
+  margin: 4px 0 8px;
+}
+.mais {
+  margin: 14px 0 0;
 }
 .callout {
   border-left: 4px solid #94b677;
@@ -524,9 +545,12 @@ dialog::backdrop {
   margin: 16px 0;
   counter-reset: etapa;
 }
+/* A etapa nunca fica mais estreita que a palavra mais longa dela: a 320 px, «Compara» quebrava em «Compar/a»
+   pelo overflow-wrap: anywhere geral. As outras etapas cedem o espaço (cabem com folga). */
 .etapas li {
   flex: 1;
-  min-width: 0;
+  min-width: min-content;
+  overflow-wrap: normal;
   font-size: 0.82rem;
   font-weight: 650;
   color: var(--mut);
@@ -582,6 +606,9 @@ dialog::backdrop {
   color: var(--ink);
   margin: 12px 0 2px;
   font-variant-numeric: tabular-nums;
+  /* Número não quebra no meio ("R$ 1.262.400,0" / "0"): o overflow-wrap: anywhere geral não vale aqui. */
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 .proposta dl {
   display: grid;
@@ -597,11 +624,16 @@ dialog::backdrop {
 }
 .proposta dt {
   color: var(--mut);
+  /* O rótulo fica inteiro ("Pagamento", não "Paga/ment/o"); quem quebra é o valor ao lado. */
+  flex-shrink: 0;
+  overflow-wrap: normal;
 }
 .proposta dd {
   margin: 0;
+  min-width: 0;
   font-weight: 600;
   text-align: right;
+  overflow-wrap: anywhere;
 }
 .proposta button {
   margin-top: 10px;

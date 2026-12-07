@@ -57,7 +57,7 @@ try {
     await click("[data-act=trocar]");
     await page.waitForFunction(() => document.querySelector("h1")?.textContent === "Minha cooperativa");
     assert.ok(
-      await page.evaluate(() => document.querySelector("#content").textContent.includes("1 cotação(ões)")),
+      await page.evaluate(() => document.querySelector("#content").textContent.includes("1 cotação")),
     );
     await fits();
     await page.screenshot({ path: `${out}/cooperativa-${width}.png`, fullPage: true });
@@ -85,7 +85,7 @@ try {
     await page.waitForSelector("[data-act=aprovar]", { visible: true });
     await page.goto(`${base}/painel?perfil=cooperativa`);
     await titulo("Minha cooperativa");
-    await conteudo("1 cotação(ões)");
+    await conteudo("1 cotação");
     await page.goto(`${base}/painel?perfil=produtor`);
     await titulo("Minhas compras");
     await conteudo("Cotações recentes");

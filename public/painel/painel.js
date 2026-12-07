@@ -8,6 +8,8 @@ const $ = (q) => document.querySelector(q),
     );
 const money = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
   dt = (s) => s.split("-").reverse().join("/"),
+  // "1 cotação", "3 cotações", "0 cotações": o singular só com 1.
+  conta = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`,
   now = (n = 0) => {
     const d = new Date();
     d.setDate(d.getDate() + n);
@@ -25,7 +27,8 @@ let st = {},
   invite = "",
   timer,
   view = 0,
-  busy = false;
+  busy = false,
+  filtros = {};
 function say(t) {
   clearTimeout(timer);
   $("#notice").textContent = t;
@@ -191,7 +194,7 @@ const pedidoRow = (x) =>
     "<div>",
     `<h3>${esc(x.produto)}</h3>`,
     porVoz(x) ? `<div class="bar tags">${seloVoz()}${estadoPill(x)}</div>` : "",
-    `<small>${x.quant.toLocaleString("pt-BR")} ${porVoz(x) ? esc(unidade(x)) : "L"} · ${esc(x.cidade)}/${esc(x.uf)} · até ${dt(x.prazo)}</small>`,
+    `<small>${x.quant.toLocaleString("pt-BR")} ${/^litros?$/i.test(unidade(x)) ? "L" : esc(unidade(x))} · ${esc(x.cidade)}/${esc(x.uf)} · até ${dt(x.prazo)}</small>`,
     "</div>",
     btn(
       porVoz(x) ? (aberta(x) ? "Acompanhar" : "Ver cotação") : x.aprovada ? "Ver aprovada" : "Abrir cotação",
@@ -201,11 +204,32 @@ const pedidoRow = (x) =>
     ),
     "</div>",
   );
+// Lista longa (1.000 cooperados, clientes ou fornecedores): busca por nome e os 50 primeiros, com "Mostrar mais".
+// A busca aparece a partir de 10 itens; o filtro de cada lista fica em `filtros` até sair da conta.
+const POR_PAGINA = 50;
+function listaLonga(chave, itens, textoDe, linha, vazio, rotulo) {
+  if (!itens.length) return vazio;
+  const f = (filtros[chave] ??= { q: "", n: POR_PAGINA });
+  const q = semAcento(f.q);
+  const achados = q ? itens.filter((x) => semAcento(textoDe(x)).includes(q)) : itens;
+  const resto = achados.length - f.n;
+  return html(
+    itens.length >= 10
+      ? `<label class="filtro">Buscar ${rotulo.um}<input type="search" data-filtro="${chave}" value="${esc(f.q)}" placeholder="${rotulo.dica}" autocomplete="off"></label>`
+      : "",
+    q && achados.length ? `<p class="muted">${conta(achados.length, rotulo.achado[0], rotulo.achado[1])} de ${itens.length.toLocaleString("pt-BR")}.</p>` : "",
+    achados.slice(0, f.n).map(linha),
+    q && !achados.length ? `<p class="empty">Nenhum resultado para «${esc(f.q)}».</p>` : "",
+    resto > 0
+      ? `<p class="mais">${btn(`Mostrar mais ${Math.min(resto, POR_PAGINA)}`, "mais", "soft", `data-lista="${chave}"`)} <small>${conta(resto, "outro", "outros")} na lista</small></p>`
+      : "",
+  );
+}
 const cooperadoRow = (c) =>
   html(
     '<div class="row">',
     `<b>${esc(c.nome)}</b>`,
-    `<small>${esc(c.email || "Espaço de demonstração")} · ${c.pedidos} cotação(ões)</small>`,
+    `<small>${esc(c.email || "Espaço de demonstração")} · ${conta(c.pedidos, "cotação", "cotações")}</small>`,
     c.ultimo && porVoz(c.ultimo)
       ? `<small>Última: ${esc(c.ultimo.produto)}</small><div class="bar tags">${seloVoz()}${estadoPill(c.ultimo)}</div>`
       : "",
@@ -218,24 +242,34 @@ function dashboard() {
     co = st.cooperados;
   let lista;
   if (prod)
-    lista = p.length
-      ? p.map(pedidoRow)
-      : [
-          '<p class="empty">Você ainda não abriu uma cotação.</p>',
-          st.usuario.demo && !st.usuario.voz ? btn("Carregar exemplo de diesel", "exemplo") : "",
-        ];
+    lista = listaLonga(
+      "cotacoes",
+      p,
+      (x) => `${x.produto} ${x.cidade}`,
+      pedidoRow,
+      [
+        '<p class="empty">Você ainda não abriu uma cotação.</p>',
+        st.usuario.demo && !st.usuario.voz ? btn("Carregar exemplo de diesel", "exemplo") : "",
+      ],
+      { um: "cotação", dica: "Produto ou cidade", achado: ["cotação", "cotações"] },
+    );
   else
-    lista = co.length
-      ? co.map(cooperadoRow)
-      : '<p class="empty">Convide o primeiro cooperado para começar.</p>';
+    lista = listaLonga(
+      "cooperados",
+      co,
+      (c) => `${c.nome} ${c.email || ""}`,
+      cooperadoRow,
+      '<p class="empty">Convide o primeiro cooperado para começar.</p>',
+      { um: "cooperado", dica: "Nome ou e-mail", achado: ["cooperado", "cooperados"] },
+    );
   const stats = prod
     ? [
-        `<div><b>${p.length}</b>Cotações</div>`,
-        `<div><b>${p.filter((x) => x.aprovada).length}</b>Aprovadas</div>`,
+        `<div><b>${p.length.toLocaleString("pt-BR")}</b>Cotações</div>`,
+        `<div><b>${p.filter((x) => x.aprovada).length.toLocaleString("pt-BR")}</b>Aprovadas</div>`,
       ]
     : [
-        `<div><b>${co.length}</b>Cooperados</div>`,
-        `<div><b>${co.reduce((a, c) => a + c.pedidos, 0)}</b>Cotações</div>`,
+        `<div><b>${co.length.toLocaleString("pt-BR")}</b>Cooperados</div>`,
+        `<div><b>${co.reduce((a, c) => a + c.pedidos, 0).toLocaleString("pt-BR")}</b>Cotações</div>`,
       ];
   return html(
     '<div class="strip">',
@@ -293,7 +327,7 @@ function contatos() {
   const importacao = form(
     "importar",
     html(
-      `<p>Use até 200 linhas em UTF-8 e o modelo abaixo, só com ${nome}s. Duplicatas são ignoradas.</p>`,
+      `<p>Até 200 linhas por arquivo, no modelo abaixo, só com ${nome}s. Duplicatas são ignoradas.</p>`,
       `<a class="src" href="${modelo}" download>Baixar modelo CSV</a>`,
       '<label>Arquivo .csv<input required type="file" name="arquivo" accept=".csv,text/csv"></label>',
     ),
@@ -309,7 +343,14 @@ function contatos() {
     st.usuario.voz
       ? '<p class="muted">Na sala da voz, os fornecedores são os que o agente liga.</p>'
       : [detail(`Cadastrar ${nome}`, cadastro), " ", detail(`Importar ${nome}s de um CSV`, importacao), " "],
-    st.contatos.map(contatoRow).join("") || `<p class="empty">Nenhum ${nome} cadastrado.</p>`,
+    listaLonga(
+      "contatos",
+      st.contatos,
+      (c) => `${c.nome} ${c.cidade}`,
+      contatoRow,
+      `<p class="empty">Nenhum ${nome} cadastrado.</p>`,
+      { um: nome, dica: "Nome ou cidade", achado: prod ? ["fornecedor", "fornecedores"] : ["cliente", "clientes"] },
+    ),
     "</article>",
   );
 }
@@ -355,7 +396,8 @@ function newOrder() {
   const campos = html(
     field("Produto", "produto", 'maxlength="70"', "Diesel S10"),
     '<div class="grid">',
-    field("Quantidade em litros", "quant", 'min="1" max="10000000" step="1"', "", "number"),
+    field("Quantidade", "quant", 'min="1" max="10000000" step="1"', "", "number"),
+    `<label>Unidade<select name="unidade">${["litros", "sacos", "toneladas"].map((u) => `<option>${u}</option>`).join("")}</select></label>`,
     field("Teto total com frete (R$)", "teto", 'min="0.01" step=".01"', "", "number"),
     city(),
     uf(),
@@ -365,7 +407,7 @@ function newOrder() {
   return html(
     '<article class="card">',
     '<p class="kicker">Compras</p>',
-    "<h2>Nova cotação de diesel</h2>",
+    "<h2>Nova cotação</h2>",
     "<p>Ao salvar, o painel procura potenciais fornecedores na região.</p>",
     form("pedido", campos, "Salvar e buscar fornecedores"),
     "</article>",
@@ -383,7 +425,7 @@ function situacao(p, o, best) {
 const ofertaRow = (p, o, best) =>
   html(
     '<div class="row">',
-    `<div class="pair"><b>${esc(o.nome)}</b><b>${money(o.total)}</b></div>`,
+    `<div class="pair valor"><b>${esc(o.nome)}</b><b class="valor">${money(o.total)}</b></div>`,
     `<small>Com frete · ${dt(o.entrega)} · ${esc(o.pagamento)}</small>`,
     `<span class="pill ${eligible(p, o) ? "" : "warn"}">${situacao(p, o, best)}</span>`,
     " ",
@@ -447,18 +489,24 @@ function historicoPrecos() {
     '<p class="kicker">Memória de preços</p>',
     "<h2>O que você pagou</h2>",
     "<p>O agente lembra o último preço de cada fornecedor quando ele pede mais caro.</p>",
-    Object.entries(porFornecedor).map(([nome, linhas]) =>
-      html(
-        '<div class="row">',
-        `<b>${esc(nome)}</b>`,
-        '<ul class="precos">',
-        linhas.map(
-          (x) =>
-            `<li><span>${esc(x.produto)} · ${x.quant.toLocaleString("pt-BR")} ${porUnidade(x.unidade)}</span><span><b>${money(x.unitario)}/${porUnidade(x.unidade)}</b> em ${dt(x.data)}${x.exemplo ? ' <span class="pill">exemplo</span>' : ""}</span></li>`,
+    listaLonga(
+      "precos",
+      Object.entries(porFornecedor),
+      ([nome, linhas]) => `${nome} ${linhas.map((x) => x.produto).join(" ")}`,
+      ([nome, linhas]) =>
+        html(
+          '<div class="row">',
+          `<b>${esc(nome)}</b>`,
+          '<ul class="precos">',
+          linhas.map(
+            (x) =>
+              `<li><span>${esc(x.produto)} · ${x.quant.toLocaleString("pt-BR")} ${porUnidade(x.unidade)}</span><span><b>${money(x.unitario)}/${porUnidade(x.unidade)}</b> em ${dt(x.data)}${x.exemplo ? ' <span class="pill">exemplo</span>' : ""}</span></li>`,
+          ),
+          "</ul>",
+          "</div>",
         ),
-        "</ul>",
-        "</div>",
-      ),
+      "",
+      { um: "fornecedor", dica: "Fornecedor ou produto", achado: ["fornecedor", "fornecedores"] },
     ),
     st.precos.some((x) => x.exemplo)
       ? '<p class="muted">Os marcados como exemplo são fictícios, para a demonstração.</p>'
@@ -472,8 +520,11 @@ function propostaVoz(p, o, i) {
   const podeAprovar =
     decidindo(p) && marcas && !o.motivo && o.total !== null && o.entrega && marcas.every((m) => m === "recomendada");
   const fechada = p.aprovada === o.id;
+  // Depois da comparação, "acima_do_teto" já vem nas marcas: o selo do teto só aparece antes dela, ou quando diz "Dentro".
   const teto =
-    o.dentro_teto === null ? "" : `<span class="pill ${o.dentro_teto ? "" : "warn"}">${o.dentro_teto ? "Dentro do teto" : "Acima do teto"}</span>`;
+    o.dentro_teto === null || (!o.dentro_teto && marcas?.includes("acima_do_teto"))
+      ? ""
+      : `<span class="pill ${o.dentro_teto ? "" : "warn"}">${o.dentro_teto ? "Dentro do teto" : "Acima do teto"}</span>`;
   const status = o.status && !marcas ? `<span class="pill${o.status === "em_andamento" ? " live" : ""}">${LIGACAO[o.status] || ""}</span>` : "";
   return html(
     `<section class="proposta${marcas?.includes("recomendada") ? " rec" : ""}${fechada ? " fechada" : ""}" aria-label="Proposta de ${esc(o.nome)}">`,
@@ -546,7 +597,7 @@ function order() {
     '<article class="card">',
     `<p class="kicker">Cotação #${p.id}</p>`,
     `<h2>${esc(p.produto)}</h2>`,
-    `<p>${p.quant.toLocaleString("pt-BR")} litros · ${esc(p.cidade)}/${esc(p.uf)}<br>`,
+    `<p>${p.quant.toLocaleString("pt-BR")} ${esc(unidade(p))} · ${esc(p.cidade)}/${esc(p.uf)}<br>`,
     `Entrega até ${dt(p.prazo)} · Teto de ${money(p.teto)}</p>`,
     '<h3 class="sep">Propostas recebidas</h3>',
     p.ofertas.map((o) => ofertaRow(p, o, best)).join("") ||
@@ -585,6 +636,16 @@ const convite = () =>
 const telas = { inicio: dashboard, contatos, busca: localSearch, nova: newOrder, order, convite };
 function draw() {
   view++;
+  // Redesenhar troca o HTML: quem estava digitando numa busca de lista continua no mesmo ponto.
+  const foco = document.activeElement?.dataset?.filtro,
+    cursor = document.activeElement?.selectionStart;
+  queueMicrotask(() => {
+    const i = foco && document.querySelector(`[data-filtro="${foco}"]`);
+    if (i && document.activeElement !== i) {
+      i.focus();
+      i.setSelectionRange(cursor, cursor);
+    }
+  });
   if (!st.usuario) {
     app.innerHTML = login();
     return;
@@ -625,6 +686,7 @@ function draw() {
   );
 }
 function reset() {
+  filtros = {};
   results = null;
   active = null;
   invite = "";
@@ -684,6 +746,11 @@ async function act(t) {
     $("#content").scrollIntoView({ block: "nearest" });
     return;
   }
+  if (a === "mais") {
+    filtros[t.dataset.lista].n += POR_PAGINA;
+    draw();
+    return;
+  }
   if (a === "buscarPedido") {
     const { cidade, uf, produto } = st.pedidos.find((p) => p.id === active);
     await search({ cidade, uf, produto });
@@ -723,15 +790,47 @@ async function act(t) {
   }
 }
 const escText = (s) => String(s);
+const LOTE = 200; // contatos por importação (portal/api.mjs)
+// O Excel em português salva "CSV (separado por vírgulas)" em Windows-1252, não em UTF-8: lido como UTF-8,
+// "São José" virava "S�o Jos�". Tenta UTF-8 estrito e, se não for, lê como Windows-1252.
+async function textoDoArquivo(arquivo) {
+  const bytes = await arquivo.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+// Cabeçalho do modelo, aceito do jeito que as planilhas costumam escrever ("Nome;Cidade;UF;Telefone").
+const COLUNA = {
+  nome: "nome",
+  cidade: "cidade",
+  municipio: "cidade",
+  uf: "uf",
+  estado: "uf",
+  canal: "canal",
+  telefone: "canal",
+  email: "canal",
+  "e-mail": "canal",
+  contato: "canal",
+  "telefone ou e-mail": "canal",
+  tipo: "tipo",
+};
+const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+const CAMPO = { nome: ["o nome", 100], cidade: ["a cidade", 70], canal: ["o telefone ou e-mail", 160] };
+// Tudo ou nada: com qualquer linha errada, nada entra, e a mensagem diz a linha e o campo.
 function csv(str) {
   str = str.replace(/^\uFEFF/, "");
   const delim = str.split(/\r?\n/, 1)[0].includes(";") ? ";" : ",";
   let rows = [],
     row = [],
     v = "",
-    quoted = false;
+    quoted = false,
+    linha = 1,
+    inicio = 1;
   for (let i = 0; i < str.length; i++) {
     const c = str[i];
+    if (c === "\n") linha++;
     if (c === '"') {
       if (quoted && str[i + 1] === '"') {
         v += '"';
@@ -742,23 +841,44 @@ function csv(str) {
       v = "";
     } else if (c === "\n" && !quoted) {
       row.push(v.trim());
-      rows.push(row);
+      rows.push(Object.assign(row, { linha: inicio }));
       row = [];
       v = "";
+      inicio = linha;
     } else v += c;
   }
-  if (quoted) throw Error("Confira as aspas do CSV.");
+  if (quoted) throw Error(`Linha ${inicio}: uma aspa abre e não fecha. Confira as aspas do CSV.`);
   row.push(v.trim());
-  rows.push(row);
+  rows.push(Object.assign(row, { linha: inicio }));
   rows = rows.filter((r) => r.some(Boolean));
-  const keys = rows.shift() || [];
-  // O tipo vem do perfil; a coluna "tipo" dos arquivos antigos é aceita e o servidor confere.
-  const cols = keys.join(",");
-  if (
-    !["nome,cidade,uf,canal", "tipo,nome,cidade,uf,canal"].includes(cols) ||
-    rows.some((r) => r.length !== keys.length)
-  )
-    throw Error("Confira o cabeçalho e as colunas do modelo: nome, cidade, uf, canal.");
+  const cab = rows.shift() || [];
+  const keys = cab.map((k) => COLUNA[semAcento(k)]);
+  const faltam = ["nome", "cidade", "uf", "canal"].filter((k) => !keys.includes(k));
+  if (faltam.length || keys.some((k) => !k))
+    throw Error(
+      `Confira o cabeçalho (linha ${cab.linha ?? 1}): o modelo tem as colunas nome, cidade, uf e canal` +
+        (faltam.length ? `; falta ${faltam.join(", ")}.` : `; «${cab[keys.indexOf(undefined)]}» não é uma delas.`),
+    );
+  const erros = [];
+  for (const r of rows) {
+    if (r.length !== keys.length) {
+      erros.push(
+        `Linha ${r.linha}: ${r.length} ${r.length === 1 ? "coluna" : "colunas"} em vez de ${keys.length}. Confira se há um Enter ou um «${delim}» a mais dentro de um campo.`,
+      );
+      continue;
+    }
+    const x = Object.fromEntries(keys.map((k, i) => [k, r[i]]));
+    for (const [k, [nome, max]] of Object.entries(CAMPO)) {
+      if (!x[k]) erros.push(`Linha ${r.linha}: falta ${nome}.`);
+      else if (x[k].length > max) erros.push(`Linha ${r.linha}: ${nome} passa de ${max} caracteres.`);
+    }
+    if (!x.uf) erros.push(`Linha ${r.linha}: falta a UF.`);
+    else if (!states.includes(x.uf.toUpperCase())) erros.push(`Linha ${r.linha}: a UF «${x.uf}» não existe.`);
+  }
+  if (erros.length)
+    throw Error(
+      `Nada foi importado. ${erros.slice(0, 3).join(" ")}${erros.length > 3 ? ` E mais ${erros.length - 3} ${erros.length - 3 === 1 ? "erro" : "erros"}.` : ""}`,
+    );
   return rows.map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i]])));
 }
 async function submit(f) {
@@ -781,12 +901,24 @@ async function submit(f) {
     return;
   }
   if (a === "contato" || a === "importar") {
+    const itens = a === "contato" ? [v] : csv(await textoDoArquivo(v.arquivo));
+    // O servidor aceita até 200 por lote; antes, um arquivo de 1.000 linhas voltava só com "Lote muito grande.".
+    if (itens.length > LOTE) {
+      const partes = Math.ceil(itens.length / LOTE);
+      throw Error(
+        `O arquivo tem ${itens.length.toLocaleString("pt-BR")} linhas, e o limite é ${LOTE} por importação. ` +
+          `Divida em ${partes} arquivos de até ${LOTE} linhas e importe um de cada vez.`,
+      );
+    }
     if (a === "importar" && v.arquivo.size > 90000)
-      throw Error("Arquivo muito grande. Divida em lotes de até 200 contatos.");
-    const itens = a === "contato" ? [v] : csv(await v.arquivo.text());
+      throw Error(`Arquivo muito grande para ${itens.length} linhas. Confira se há campos muito longos.`);
     const r = await api({ acao: "contatos", itens });
     await refresh();
-    say(`${r.qtd} cadastro(s) incluído(s). ${itens.length - r.qtd} duplicata(s).`);
+    const dup = itens.length - r.qtd;
+    say(
+      `${conta(r.qtd, "cadastro incluído", "cadastros incluídos")}.` +
+        (dup ? ` ${conta(dup, "duplicata ignorada", "duplicatas ignoradas")}.` : ""),
+    );
     return;
   }
   if (a === "pedido") {
@@ -829,6 +961,26 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-act]");
   if (t) work(t, () => act(t));
 });
+// Acento com tecla morta (Mac) e teclado do celular (o Gboard compõe a palavra inteira): redesenhar no meio da
+// composição troca o campo e solta o acento sozinho ("irm~ãos"). A busca espera a composição terminar.
+let compondo = false;
+const buscar = (i) => {
+  filtros[i.dataset.filtro] = { q: i.value, n: POR_PAGINA };
+  draw();
+};
+document.addEventListener("compositionstart", (e) => {
+  if (e.target.closest?.("[data-filtro]")) compondo = true;
+});
+document.addEventListener("compositionend", (e) => {
+  const i = e.target.closest?.("[data-filtro]");
+  if (!i) return;
+  compondo = false;
+  buscar(i);
+});
+document.addEventListener("input", (e) => {
+  const i = e.target.closest?.("[data-filtro]");
+  if (i && !e.isComposing && !compondo) buscar(i);
+});
 document.addEventListener("submit", (e) => {
   const f = e.target;
   if (!f.dataset.form) return;
@@ -838,7 +990,7 @@ document.addEventListener("submit", (e) => {
 // Enquanto a voz liga, o painel consulta a cada 2 s e só redesenha quando algo mudou. Não redesenha com
 // diálogo aberto, numa tela com formulário ou com outra ação em curso.
 setInterval(async () => {
-  if (busy || document.hidden || !st.usuario?.demo || document.querySelector("dialog[open]")) return;
+  if (busy || compondo || document.hidden || !st.usuario?.demo || document.querySelector("dialog[open]")) return;
   const p = tab === "order" && st.pedidos?.find((x) => x.id === active);
   if (tab !== "inicio" && !(p && porVoz(p))) return;
   try {
