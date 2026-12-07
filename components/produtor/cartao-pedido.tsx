@@ -44,7 +44,8 @@ export function CartaoPedido({ campos, completa, resumo }: Props) {
               Completo
             </Badge>
           ) : faltam.length > 0 ? (
-            <Badge variant="status" tone="warning" size="md">
+            // A lista do que falta é longa: quebra a linha no celular em vez de passar da tela.
+            <Badge variant="status" tone="warning" size="md" className="min-w-0 whitespace-normal">
               Falta {faltam.join(", ")}
             </Badge>
           ) : (

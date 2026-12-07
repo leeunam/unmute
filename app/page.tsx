@@ -338,7 +338,7 @@ export default function Home() {
         </a>
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:gap-8">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:gap-8">
         <div className="space-y-6">
           <ChamadaHero
             estado={estado}
