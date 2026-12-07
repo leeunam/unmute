@@ -310,7 +310,8 @@ button:hover,
   gap: 12px;
   margin: 14px 0;
 }
-.form label {
+.form label,
+.filtro {
   font-size: 0.92rem;
   font-weight: 640;
   display: grid;
@@ -318,7 +319,8 @@ button:hover,
 }
 .form input,
 .form select,
-.form textarea {
+.form textarea,
+.filtro input {
   font: inherit;
   background: #fff;
   border: 1px solid #aebdad;
@@ -357,6 +359,13 @@ button:hover,
 .empty {
   padding: 18px 0;
   color: var(--mut);
+}
+/* Lista longa: a busca em cima e o "Mostrar mais" embaixo (painel.js, listaLonga). */
+.filtro {
+  margin: 4px 0 8px;
+}
+.mais {
+  margin: 14px 0 0;
 }
 .callout {
   border-left: 4px solid #94b677;

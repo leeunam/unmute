@@ -27,7 +27,8 @@ let st = {},
   invite = "",
   timer,
   view = 0,
-  busy = false;
+  busy = false,
+  filtros = {};
 function say(t) {
   clearTimeout(timer);
   $("#notice").textContent = t;
@@ -203,6 +204,27 @@ const pedidoRow = (x) =>
     ),
     "</div>",
   );
+// Lista longa (1.000 cooperados, clientes ou fornecedores): busca por nome e os 50 primeiros, com "Mostrar mais".
+// A busca aparece a partir de 10 itens; o filtro de cada lista fica em `filtros` até sair da conta.
+const POR_PAGINA = 50;
+function listaLonga(chave, itens, textoDe, linha, vazio, rotulo) {
+  if (!itens.length) return vazio;
+  const f = (filtros[chave] ??= { q: "", n: POR_PAGINA });
+  const q = semAcento(f.q);
+  const achados = q ? itens.filter((x) => semAcento(textoDe(x)).includes(q)) : itens;
+  const resto = achados.length - f.n;
+  return html(
+    itens.length >= 10
+      ? `<label class="filtro">Buscar ${rotulo.um}<input type="search" data-filtro="${chave}" value="${esc(f.q)}" placeholder="${rotulo.dica}" autocomplete="off"></label>`
+      : "",
+    q && achados.length ? `<p class="muted">${conta(achados.length, rotulo.achado[0], rotulo.achado[1])} de ${itens.length.toLocaleString("pt-BR")}.</p>` : "",
+    achados.slice(0, f.n).map(linha),
+    q && !achados.length ? `<p class="empty">Nenhum resultado para «${esc(f.q)}».</p>` : "",
+    resto > 0
+      ? `<p class="mais">${btn(`Mostrar mais ${Math.min(resto, POR_PAGINA)}`, "mais", "soft", `data-lista="${chave}"`)} <small>${conta(resto, "outro", "outros")} na lista</small></p>`
+      : "",
+  );
+}
 const cooperadoRow = (c) =>
   html(
     '<div class="row">',
@@ -220,24 +242,34 @@ function dashboard() {
     co = st.cooperados;
   let lista;
   if (prod)
-    lista = p.length
-      ? p.map(pedidoRow)
-      : [
-          '<p class="empty">Você ainda não abriu uma cotação.</p>',
-          st.usuario.demo && !st.usuario.voz ? btn("Carregar exemplo de diesel", "exemplo") : "",
-        ];
+    lista = listaLonga(
+      "cotacoes",
+      p,
+      (x) => `${x.produto} ${x.cidade}`,
+      pedidoRow,
+      [
+        '<p class="empty">Você ainda não abriu uma cotação.</p>',
+        st.usuario.demo && !st.usuario.voz ? btn("Carregar exemplo de diesel", "exemplo") : "",
+      ],
+      { um: "cotação", dica: "Produto ou cidade", achado: ["cotação", "cotações"] },
+    );
   else
-    lista = co.length
-      ? co.map(cooperadoRow)
-      : '<p class="empty">Convide o primeiro cooperado para começar.</p>';
+    lista = listaLonga(
+      "cooperados",
+      co,
+      (c) => `${c.nome} ${c.email || ""}`,
+      cooperadoRow,
+      '<p class="empty">Convide o primeiro cooperado para começar.</p>',
+      { um: "cooperado", dica: "Nome ou e-mail", achado: ["cooperado", "cooperados"] },
+    );
   const stats = prod
     ? [
-        `<div><b>${p.length}</b>Cotações</div>`,
-        `<div><b>${p.filter((x) => x.aprovada).length}</b>Aprovadas</div>`,
+        `<div><b>${p.length.toLocaleString("pt-BR")}</b>Cotações</div>`,
+        `<div><b>${p.filter((x) => x.aprovada).length.toLocaleString("pt-BR")}</b>Aprovadas</div>`,
       ]
     : [
-        `<div><b>${co.length}</b>Cooperados</div>`,
-        `<div><b>${co.reduce((a, c) => a + c.pedidos, 0)}</b>Cotações</div>`,
+        `<div><b>${co.length.toLocaleString("pt-BR")}</b>Cooperados</div>`,
+        `<div><b>${co.reduce((a, c) => a + c.pedidos, 0).toLocaleString("pt-BR")}</b>Cotações</div>`,
       ];
   return html(
     '<div class="strip">',
@@ -311,7 +343,14 @@ function contatos() {
     st.usuario.voz
       ? '<p class="muted">Na sala da voz, os fornecedores são os que o agente liga.</p>'
       : [detail(`Cadastrar ${nome}`, cadastro), " ", detail(`Importar ${nome}s de um CSV`, importacao), " "],
-    st.contatos.map(contatoRow).join("") || `<p class="empty">Nenhum ${nome} cadastrado.</p>`,
+    listaLonga(
+      "contatos",
+      st.contatos,
+      (c) => `${c.nome} ${c.cidade}`,
+      contatoRow,
+      `<p class="empty">Nenhum ${nome} cadastrado.</p>`,
+      { um: nome, dica: "Nome ou cidade", achado: prod ? ["fornecedor", "fornecedores"] : ["cliente", "clientes"] },
+    ),
     "</article>",
   );
 }
@@ -450,18 +489,24 @@ function historicoPrecos() {
     '<p class="kicker">Memória de preços</p>',
     "<h2>O que você pagou</h2>",
     "<p>O agente lembra o último preço de cada fornecedor quando ele pede mais caro.</p>",
-    Object.entries(porFornecedor).map(([nome, linhas]) =>
-      html(
-        '<div class="row">',
-        `<b>${esc(nome)}</b>`,
-        '<ul class="precos">',
-        linhas.map(
-          (x) =>
-            `<li><span>${esc(x.produto)} · ${x.quant.toLocaleString("pt-BR")} ${porUnidade(x.unidade)}</span><span><b>${money(x.unitario)}/${porUnidade(x.unidade)}</b> em ${dt(x.data)}${x.exemplo ? ' <span class="pill">exemplo</span>' : ""}</span></li>`,
+    listaLonga(
+      "precos",
+      Object.entries(porFornecedor),
+      ([nome, linhas]) => `${nome} ${linhas.map((x) => x.produto).join(" ")}`,
+      ([nome, linhas]) =>
+        html(
+          '<div class="row">',
+          `<b>${esc(nome)}</b>`,
+          '<ul class="precos">',
+          linhas.map(
+            (x) =>
+              `<li><span>${esc(x.produto)} · ${x.quant.toLocaleString("pt-BR")} ${porUnidade(x.unidade)}</span><span><b>${money(x.unitario)}/${porUnidade(x.unidade)}</b> em ${dt(x.data)}${x.exemplo ? ' <span class="pill">exemplo</span>' : ""}</span></li>`,
+          ),
+          "</ul>",
+          "</div>",
         ),
-        "</ul>",
-        "</div>",
-      ),
+      "",
+      { um: "fornecedor", dica: "Fornecedor ou produto", achado: ["fornecedor", "fornecedores"] },
     ),
     st.precos.some((x) => x.exemplo)
       ? '<p class="muted">Os marcados como exemplo são fictícios, para a demonstração.</p>'
@@ -591,6 +636,16 @@ const convite = () =>
 const telas = { inicio: dashboard, contatos, busca: localSearch, nova: newOrder, order, convite };
 function draw() {
   view++;
+  // Redesenhar troca o HTML: quem estava digitando numa busca de lista continua no mesmo ponto.
+  const foco = document.activeElement?.dataset?.filtro,
+    cursor = document.activeElement?.selectionStart;
+  queueMicrotask(() => {
+    const i = foco && document.querySelector(`[data-filtro="${foco}"]`);
+    if (i && document.activeElement !== i) {
+      i.focus();
+      i.setSelectionRange(cursor, cursor);
+    }
+  });
   if (!st.usuario) {
     app.innerHTML = login();
     return;
@@ -631,6 +686,7 @@ function draw() {
   );
 }
 function reset() {
+  filtros = {};
   results = null;
   active = null;
   invite = "";
@@ -688,6 +744,11 @@ async function act(t) {
     if (a === "abrir") active = Number(t.dataset.id);
     draw();
     $("#content").scrollIntoView({ block: "nearest" });
+    return;
+  }
+  if (a === "mais") {
+    filtros[t.dataset.lista].n += POR_PAGINA;
+    draw();
     return;
   }
   if (a === "buscarPedido") {
@@ -899,6 +960,12 @@ async function work(target, fn) {
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-act]");
   if (t) work(t, () => act(t));
+});
+document.addEventListener("input", (e) => {
+  const i = e.target.closest?.("[data-filtro]");
+  if (!i) return;
+  filtros[i.dataset.filtro] = { q: i.value, n: POR_PAGINA };
+  draw();
 });
 document.addEventListener("submit", (e) => {
   const f = e.target;
