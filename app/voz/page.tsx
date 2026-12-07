@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { resumir, type Resumo } from "@/lib/resumo";
+import { paraAPessoa } from "@/lib/erro";
 import type { IAgoraRTCClient, IMicrophoneAudioTrack, IRemoteAudioTrack } from "agora-rtc-sdk-ng";
 import { DeviceMobile, Plant } from "@phosphor-icons/react/dist/ssr";
 import { buttonVariants } from "@/components/ui/button";
@@ -231,7 +232,7 @@ export default function Home() {
       setStatus("Esperando o agente entrar…");
       medir();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : String(e));
+      setErro(paraAPessoa(e, "Não consegui ligar o agente agora. Tente de novo em alguns segundos."));
       setStatus("");
       await desligarLocal();
       setEstado("parado");
@@ -281,13 +282,13 @@ export default function Home() {
           setTurnos(dados);
           break;
         }
-        if (!res.ok) setErro(dados.erro ?? `Falha ao buscar turnos (${res.status})`);
+        if (!res.ok) setErro(paraAPessoa(dados.erro ?? `Falha ao buscar turnos (${res.status})`, "Não consegui buscar a latência medida pela Agora."));
       }
       // O id do agente só serve para depurar: vai para o console, não para a tela.
       console.info("Sessão encerrada. Agente", s.agentId);
       setStatus("Sessão encerrada.");
     } catch (e) {
-      setErro(e instanceof Error ? e.message : String(e));
+      setErro(paraAPessoa(e, "A conversa terminou, mas não consegui fechar a sessão direito."));
     } finally {
       setEstado("parado");
     }
@@ -301,7 +302,7 @@ export default function Home() {
     setLatencias(fixture.latencias);
     setTurnos(fixture.turnos);
     setStatus(fixture.status ?? "");
-    setErro(fixture.erro ?? "");
+    setErro(paraAPessoa(fixture.erro, "Não consegui ligar o agente agora. Tente de novo em alguns segundos."));
   }, [fixture]);
   const semAcao = () => {};
   const estadoCompra = tarefa?.compra.estado;

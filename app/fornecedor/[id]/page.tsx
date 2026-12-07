@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import type { IAgoraRTCClient, IMicrophoneAudioTrack, IRemoteAudioTrack } from "agora-rtc-sdk-ng";
 import type { Resumo } from "@/lib/resumo";
+import { paraAPessoa } from "@/lib/erro";
 import { Celular, type ModoCelular } from "@/components/fornecedor/celular";
 import { CartaoLatencia } from "@/components/produtor/cartao-latencia";
 import dynamic from "next/dynamic";
@@ -58,7 +59,7 @@ export default function Fornecedor() {
           setSegundos(f.segundos);
           setAgenteFalando(f.agenteFalando);
           setStatus(f.status);
-          setErro(f.erro);
+          setErro(paraAPessoa(f.erro, "Não consegui atender a ligação. Tente de novo em alguns segundos."));
           setTurnos(f.turnos);
         });
         return;
@@ -139,7 +140,7 @@ export default function Fornecedor() {
       setFase("falando");
       setStatus("");
     } catch (e) {
-      setErro(e instanceof Error ? e.message : String(e));
+      setErro(paraAPessoa(e, "Não consegui atender a ligação. Tente de novo em alguns segundos."));
       setFase("espera");
     }
   }
