@@ -30,9 +30,9 @@ const PRECOS_EXEMPLO = [
   ["Distribuidora Boa Vista", "diesel S10", 5.97, 1800, 102],
   ["Agro Diesel Cerrado", "diesel S10", 5.95, 2000, 68],
 ];
-/** Só com a tabela vazia: depois da 1ª compra de verdade (ou num banco que já tinha compras), não cria nada. */
+/** Só com o produtor da demo sem histórico: depois da 1ª compra (ou num banco que já tinha compras), não cria nada. */
 function semearPrecosVoz(dono) {
-  if (one("SELECT 1 AS x FROM preco_pago LIMIT 1")) return;
+  if (one("SELECT 1 AS x FROM preco_pago WHERE dono=? LIMIT 1", dono)) return;
   for (const [fornecedor, produto, preco, quant, dias] of PRECOS_EXEMPLO)
     run(
       "INSERT INTO preco_pago(dono,fornecedor,produto,chave,unidade,unitario,quant,data,exemplo) VALUES(?,?,?,?,'litros',?,?,?,1)",
@@ -44,6 +44,19 @@ function semearPrecosVoz(dono) {
       quant,
       hojeSP(new Date(Date.now() - dias * 864e5)),
     );
+}
+
+/**
+ * Zerar a demo (POST /api/tarefa, e o deploy): o histórico do produtor da demo volta ao exemplo, e as compras dos
+ * ensaios saem dele. Cada ensaio começa igual: o A fez R$ 5,89, e a lembrança aparece. Outro produtor não muda.
+ * As cotações fechadas continuam no painel; só a memória de preços volta.
+ */
+export function restaurarPrecosExemplo() {
+  const dono = contaVoz(); // fora da transação: pode criar a organização da voz
+  tx(() => {
+    run("DELETE FROM preco_pago WHERE dono=?", dono);
+    semearPrecosVoz(dono);
+  });
 }
 
 /**

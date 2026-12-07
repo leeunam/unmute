@@ -552,14 +552,15 @@ responde, as falas com dado de oferta que vão para o modelo e as 6 formas de af
 O negociador recebe o último preço que o produtor pagou ao fornecedor que ele está ligando, e o código lembra esse
 preço quando o fornecedor pede mais.
 
-**Regras do código sem LLM:** `npx --yes tsx --test scripts/memoria-precos.test.ts` passa 12/12: o argumento sai com
+**Regras do código sem LLM:** `npx --yes tsx --test scripts/memoria-precos.test.ts` passa 13/13: o argumento sai com
 a oferta acima do último preço; não sai com a oferta abaixo ou igual, nem depois de "não baixa"; sai uma vez só, e a
 2ª tática continua sendo a de volume; sem histórico, a negociação é a de antes; o contexto sabe da última compra sem o
 valor nem a data, e sem nenhuma forma do teto; um preço antigo igual ou acima da meta (perto do teto, acima dele) é
-descartado; o exemplo é criado só com a tabela
-vazia; "combustível" acha o histórico de "diesel S10"; fechar grava o preço pago, e o painel compara com a compra
+descartado; o exemplo é criado só com o produtor
+da demo sem histórico; zerar a demo (`POST /api/tarefa`) tira os ensaios e volta o exemplo, e o ensaio seguinte lembra
+os R$ 5,89, sem mexer no histórico de outro produtor; "combustível" acha o histórico de "diesel S10"; fechar grava o preço pago, e o painel compara com a compra
 anterior; um banco com compras já fechadas ganha o histórico delas sem exemplo. Com eles, as regras sem LLM somam
-39/39. `voz-painel.test.ts` (11) e `painel.test.mjs` (15) também passam.
+41/41 (o CI também roda este arquivo). `voz-painel.test.ts` (11) e `painel.test.mjs` (15) também passam.
 
 **Com LLM, uma rodada (Gemini 3.5 Flash Lite pela feita.ai):** `negociacao-texto.mjs h 1`, 1/1 ok. O fornecedor disse
 "Faço a seis e dez o litro" e o agente respondeu "Seis reais e dez o litro, anotado. Da última vez o senhor fez cinco

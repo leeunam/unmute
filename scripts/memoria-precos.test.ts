@@ -19,6 +19,7 @@ import {
   type UltimaCompra,
 } from "../lib/negociacao";
 import { aplicarCriarTarefa, resetar } from "../lib/tarefa";
+import { POST as zerarDemo } from "../app/api/tarefa/route";
 import { handle } from "../portal/api.mjs";
 import { db, fechar } from "../portal/store.mjs";
 import { contaVoz } from "../portal/voz.mjs";
@@ -137,7 +138,7 @@ test("último preço perto do teto, acima dele ou igual à meta: a lembrança n�
   }
 });
 
-test("o histórico de exemplo é criado só com a tabela vazia, marcado como exemplo", (t) => {
+test("o histórico de exemplo é criado só com o produtor da demo sem histórico, marcado como exemplo", (t) => {
   hoje(t);
   const dono = contaVoz();
   contaVoz(); // de novo: não duplica
@@ -206,6 +207,37 @@ test("fechar a compra grava o preço pago; o painel mostra a última compra ante
   assert.deepEqual({ ...st.precos[0] }, { fornecedor: "Agro Diesel Cerrado", produto: "diesel S10", unidade: "litros", unitario: 595, quant: 2000, data: "2026-09-30", exemplo: 1 });
   assert.equal(st.precos[1].unitario, 610, "o mais recente do A primeiro");
   assert.equal(JSON.stringify(st.precos).includes("1500000"), false, "o teto não vai na lista");
+});
+
+test("zerar a demo (POST /api/tarefa) volta o histórico ao exemplo: o ensaio seguinte lembra os R$ 5,89", async (t) => {
+  hoje(t);
+  const dono = contaVoz();
+  // O teste anterior fechou com o A a R$ 6,10: a memória agora lembra o ensaio, não o exemplo.
+  assert.equal(db().prepare("SELECT count(*) AS n FROM preco_pago WHERE dono=? AND exemplo=0").get(dono)!.n, 1);
+  // Outro produtor (fora da demo) com histórico próprio: zerar a demo não mexe nele.
+  db().exec("INSERT INTO org(nome,demo,criada) VALUES('Outra',0,0)");
+  const org = db().prepare("SELECT max(id) AS id FROM org").get()!.id;
+  const outro = Number(db().prepare("INSERT INTO conta(org,nome,papel) VALUES(?,'Fazenda X','produtor')").run(org).lastInsertRowid);
+  db().prepare("INSERT INTO preco_pago(dono,fornecedor,produto,chave,unidade,unitario,quant,data) VALUES(?,'Posto','diesel','diesel','litros',600,1000,'2026-11-01')").run(outro);
+
+  const r = await zerarDemo();
+  assert.equal(r.status, 200);
+  const linhas = db().prepare("SELECT fornecedor,unitario,data,exemplo FROM preco_pago WHERE dono=? ORDER BY id").all(dono);
+  assert.deepEqual(linhas.map((x) => ({ ...x })), [
+    { fornecedor: "Distribuidora Boa Vista", unitario: 589, data: "2026-10-28", exemplo: 1 },
+    { fornecedor: "Distribuidora Boa Vista", unitario: 597, data: "2026-08-27", exemplo: 1 },
+    { fornecedor: "Agro Diesel Cerrado", unitario: 595, data: "2026-09-30", exemplo: 1 },
+  ]);
+  assert.equal(db().prepare("SELECT count(*) AS n FROM preco_pago WHERE dono=?").get(outro)!.n, 1, "o outro produtor fica igual");
+  assert.equal(db().prepare("SELECT count(*) AS n FROM pedido WHERE origem='voz' AND estado='FECHADA'").get()!.n, 1, "a cotação fechada continua no painel");
+
+  const l = ligarPara("a", "em_andamento");
+  assert.equal(l.ultima_compra?.unitario, 5.89);
+  disse(l, "Faço a seis e dez o litro.");
+  assert.equal((registrarOferta(l, { preco_unitario: 6.1 }) as { acao: string }).acao, "ultima_compra");
+
+  await zerarDemo(); // de novo: continua só o exemplo
+  assert.equal(db().prepare("SELECT count(*) AS n FROM preco_pago WHERE dono=?").get(dono)!.n, 3);
 });
 
 test("banco que já tinha compras fechadas por voz (a VPS): elas viram o histórico, sem exemplo", () => {

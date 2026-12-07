@@ -52,3 +52,4 @@ export type PrecoPagoRow = { unitario: number; quant: number; data: string; exem
 export function ultimoPreco(dono: number, fornecedor: string, produto: string, unidade?: string | null, antesDe?: number): PrecoPagoRow | undefined;
 export function ultimoPrecoVoz(fornecedor: string, produto: string, unidade: string): { unitario: number; data: string; exemplo: boolean } | undefined;
 export function precosPagos(dono: number): (PrecoPagoRow & { fornecedor: string; produto: string; unidade: string })[];
+export function restaurarPrecosExemplo(): void;
