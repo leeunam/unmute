@@ -300,7 +300,7 @@ function Indicador({ tempo, passo, onIr }: { tempo: number; passo: number; onIr:
               className="historia-indicador-botao m-press m-focus"
             >
               <span className="historia-indicador-numero">{i + 1}</span>
-              <span>{t.curto}</span>
+              <span className="historia-indicador-rotulo">{t.curto}</span>
             </button>
           </li>
         ))}

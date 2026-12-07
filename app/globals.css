@@ -522,6 +522,27 @@
       background-color var(--dur-ui) var(--ease-micro),
       color var(--dur-ui) var(--ease-micro);
   }
+  /* Telas muito estreitas (320 px): só o tempo atual mostra o nome; os outros ficam com o número. O nome
+     continua lá para leitor de tela. */
+  @media (max-width: 359px) {
+    .historia-indicador ol {
+      display: flex;
+    }
+    .historia-indicador li {
+      flex: 0 0 44px;
+    }
+    .historia-indicador li:has([aria-current="step"]) {
+      flex: 1 1 auto;
+    }
+    .historia-indicador-botao:not([aria-current="step"]) > .historia-indicador-rotulo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
   [aria-current="step"] > .historia-indicador-numero {
     background: var(--color-campo-2);
     color: #fff;
