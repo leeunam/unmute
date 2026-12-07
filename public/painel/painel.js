@@ -818,6 +818,9 @@ const COLUNA = {
 };
 const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
 const CAMPO = { nome: ["o nome", 100], cidade: ["a cidade", 70], canal: ["o telefone ou e-mail", 160] };
+// Uma linha como objeto. Duas colunas que viram o mesmo campo («Telefone» e «E-mail» viram canal): vale o
+// primeiro valor que não estiver vazio.
+const linhaDoCsv = (keys, r) => keys.reduce((x, k, i) => ((x[k] ||= r[i]), x), {});
 // Tudo ou nada: com qualquer linha errada, nada entra, e a mensagem diz a linha e o campo.
 function csv(str) {
   str = str.replace(/^\uFEFF/, "");
@@ -879,7 +882,7 @@ function csv(str) {
       );
       continue;
     }
-    const x = Object.fromEntries(keys.map((k, i) => [k, r[i]]));
+    const x = linhaDoCsv(keys, r);
     for (const [k, [nome, max]] of Object.entries(CAMPO)) {
       if (!x[k]) erros.push(`Linha ${r.linha}: falta ${nome}.`);
       else if (x[k].length > max) erros.push(`Linha ${r.linha}: ${nome} passa de ${max} caracteres.`);
@@ -891,7 +894,7 @@ function csv(str) {
     throw Error(
       `Nada foi importado. ${erros.slice(0, 3).join(" ")}${erros.length > 3 ? ` E mais ${erros.length - 3} ${erros.length - 3 === 1 ? "erro" : "erros"}.` : ""}`,
     );
-  return rows.map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i]])));
+  return rows.map((r) => linhaDoCsv(keys, r));
 }
 async function submit(f) {
   const v = Object.fromEntries(new FormData(f)),
