@@ -11,7 +11,7 @@ const out = process.env.PAINEL_PRINTS || "/tmp/desenrola-telas";
 await mkdir(out, { recursive: true });
 try {
   for (const [width, height] of [
-    [360, 800],
+    [390, 844],
     [1440, 900],
   ]) {
     const context = await browser.createBrowserContext();
@@ -35,7 +35,7 @@ try {
         true,
         "Página com rolagem horizontal",
       );
-    await page.goto((process.env.BASE_URL || "http://127.0.0.1:3000") + "/");
+    await page.goto((process.env.BASE_URL || "http://127.0.0.1:3000") + "/painel");
     await find("[data-act=demoP]");
     await fits();
     await click("[data-act=demoP]");

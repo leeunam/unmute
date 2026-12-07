@@ -57,13 +57,13 @@ A voz aparece dos dois lados, e não por moda. O fornecedor continua atendendo o
 |---|---|
 | ![Tela do produtor com as duas ofertas e a recomendação](docs/prints/produtor-aprovacao.png) | ![Celular do fornecedor recebendo a ligação do agente](docs/prints/fornecedor-tocando.png) |
 
-## Painel de compras da revisão
+## Painel de compras
 
-A nova interface abre em `/campo/index.html`; a sala de voz do hackathon passa para `/voz`. A página inicial do domínio continua abrindo a sala antiga até a atualização da VPS. O painel traz acessos de cooperativa e produtor, cadastro e importação CSV de contatos, busca de fornecedores por região e aprovação de propostas com frete e prazo. Esses registros ficam em SQLite. A sala de voz ainda usa dados fictícios em memória, em um fluxo separado. Consulte o [guia de ensaio e publicação](docs/banca/OPERACAO.md). Para o painel sem credenciais de voz, use Node 22.13+ e `npm run painel`.
+O painel abre em `/painel`, com um link discreto na tela de voz. A raiz do domínio continua sendo a demo de voz. O painel tem acessos de cooperativa e de produtor: a cooperativa cadastra e importa clientes (produtores), e o produtor cadastra e importa fornecedores, busca fornecedores por região e aprova propostas com frete e prazo. Esses registros ficam em SQLite. A compra por voz ainda roda em memória, num fluxo separado do painel. Para rodar só o painel, sem credenciais de voz, use Node 22.13+ e `npm run painel`. Consulte o [guia de ensaio](docs/banca/OPERACAO.md).
 
 ## Como testar a demo
 
-1. Abra [a demo](https://desenrola.daviduarte.com.br) no computador, de fone, e permita o microfone. Se enxergar o novo painel, selecione **Abrir demonstração de voz**. Use dados fictícios.
+1. Abra [desenrola.daviduarte.com.br](https://desenrola.daviduarte.com.br) no computador, de fone, e permita o microfone.
 2. Toque no microfone e faça o pedido: *"Preciso de diesel S10 pra reabastecer até quinta, desenrola um preço de até 15 mil."* Responda o que o agente perguntar.
 3. Use os botões **Celular do A** e **Celular do B**, no topo da tela, para abrir os celulares dos fornecedores. O ideal é que outra pessoa atenda cada um, num computador diferente, para não dar eco.
 4. Quando o celular do A tocar, atenda e negocie como fornecedor. Quando a ligação termina, o celular do B toca sozinho.
@@ -102,8 +102,6 @@ Numa conversa simples, a resposta começa em média **1,54 s** depois que a pess
 Chegar nesses números deu trabalho. Começamos em 2,2 s. Testamos 8 LLMs (o Claude Haiku 5.5 escreve bem, mas passava de 2,8 s na voz) e 11 vozes em português. Trocamos o reconhecimento de fala, encurtamos a espera de fim de fala de 480 para 300 ms sem cortar ninguém e tiramos do LLM a fala da confirmação. Todas as rodadas, com data e número, estão em [`TESTES.md`](TESTES.md), e as gravações das vozes testadas estão em [`amostras/`](amostras).
 
 ## Negócio
-
-> Registro histórico do modelo do hackathon. Os valores desta seção não constituem proposta comercial vigente.
 
 O estudo completo, com todas as fontes, está em **[`docs/negocio/RELATORIO-ECONOMIA.md`](docs/negocio/RELATORIO-ECONOMIA.md)**. Aqui vai o resumo.
 

@@ -129,7 +129,7 @@ function login() {
     '<p class="kicker">Assistente de voz</p>',
     "<h2>Ouça uma negociação</h2>",
     "<p>Peça uma cotação em português e acompanhe as propostas em uma sala compartilhada de teste.</p>",
-    '<a class="src" href="/voz">Abrir demonstração de voz</a>',
+    '<a class="src" href="/">Abrir demonstração de voz</a>',
     "</article>",
     "</div>",
   );
@@ -205,7 +205,7 @@ function dashboard() {
     stats,
     "</div>",
     prod
-      ? '<p class="sep"><a class="src" href="/voz">Testar a negociação por voz</a><small> · Sala fictícia, separada deste histórico.</small></p>'
+      ? '<p class="sep"><a class="src" href="/">Testar a negociação por voz</a><small> · Sala fictícia, separada deste histórico.</small></p>'
       : '<p class="sep muted">Cada produtor mantém suas propostas e seu teto de compra em uma área privada.</p>',
     "</article>",
     "</div>",
@@ -240,7 +240,7 @@ function contatos() {
     "importar",
     html(
       "<p>Use até 200 linhas em UTF-8 e o modelo abaixo. Duplicatas são ignoradas.</p>",
-      '<a class="src" href="/campo/modelo.csv" download>Baixar modelo CSV</a>',
+      '<a class="src" href="/painel/modelo.csv" download>Baixar modelo CSV</a>',
       '<label>Arquivo .csv<input required type="file" name="arquivo" accept=".csv,text/csv"></label>',
     ),
     "Importar base",
@@ -633,5 +633,5 @@ document.addEventListener("submit", (e) => {
 });
 refresh().catch(() => {
   app.innerHTML =
-    '<article class="card"><h1>Painel indisponível</h1><p>Não foi possível carregar sua sessão.</p><a href="/campo/index.html">Tentar novamente</a></article>';
+    '<article class="card"><h1>Painel indisponível</h1><p>Não foi possível carregar sua sessão.</p><a href="/painel">Tentar novamente</a></article>';
 });

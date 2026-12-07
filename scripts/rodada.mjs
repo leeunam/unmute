@@ -43,7 +43,7 @@ try {
     if (!/AgoraRTC|agora-rtc/i.test(t) || /error/i.test(t)) console.log(`[console] ${t.slice(0, 300)}`);
   });
   page.on("pageerror", (e) => console.log(`[pageerror] ${e.message}`));
-  await page.goto(fornecedor ? `${url}?auto=${segundos}` : `${origem}/voz?auto=${segundos}`, { waitUntil: "networkidle2" });
+  await page.goto(fornecedor ? `${url}?auto=${segundos}` : `${url}/?auto=${segundos}`, { waitUntil: "networkidle2" });
   const t0 = Date.now();
   await page.waitForFunction(
     // .erro em vez de procurar "falta" no texto: o cartão do pedido mostra "faltando".
