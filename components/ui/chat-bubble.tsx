@@ -23,7 +23,7 @@ export const ChatBubble = ({ direction, signature, time, className, children, ..
   <div
     data-slot="chat-bubble"
     data-direction={direction}
-    className={cn("max-w-[85%] text-[15px] leading-snug", BUBBLE[direction], className)}
+    className={cn("max-w-[85%] text-[15px] leading-snug [overflow-wrap:anywhere]", BUBBLE[direction], className)}
     {...props}
   >
     {signature ? <b className="mb-0.5 block text-xs font-semibold text-muted-foreground">{signature}</b> : null}
