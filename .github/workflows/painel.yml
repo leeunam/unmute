@@ -21,8 +21,8 @@ jobs:
       - name: Conferir a rota do ensaio de voz sem abrir o microfone
         shell: bash
         run: |
-          test "$(env -u URL bash scripts/audio-falso.sh --mostrar-url)" = 'http://localhost:3000/?auto=75'
-          test "$(URL=https://exemplo.invalid/ bash scripts/audio-falso.sh --mostrar-url)" = 'https://exemplo.invalid/?auto=75'
+          test "$(env -u URL bash scripts/audio-falso.sh --mostrar-url)" = 'http://localhost:3000/voz?auto=75'
+          test "$(URL=https://exemplo.invalid/ bash scripts/audio-falso.sh --mostrar-url)" = 'https://exemplo.invalid/voz?auto=75'
       - run: npm run typecheck
       - run: npm run build
       - name: Conferir a aplicação compilada
@@ -33,7 +33,9 @@ jobs:
           for _ in {1..30}; do curl -fsS http://localhost:3000/api/campo > /tmp/campo.json && break; sleep 1; done
           grep -q '"usuario":null' /tmp/campo.json
           curl -fsS http://localhost:3000/painel | grep -q 'Painel de compras'
-          curl -fsS http://localhost:3000/ | grep -q 'Desenrola Agro'
+          curl -fsS http://localhost:3000/ | grep -q 'Testar a demo de voz'
+          curl -fsS http://localhost:3000/voz | grep -q 'Desenrola Agro'
+          curl -fsS -o /dev/null -w '%{redirect_url}' 'http://localhost:3000/?auto=75' | grep -q '/voz?auto=75$'
           node scripts/painel-browser.mjs
       - uses: actions/upload-artifact@v4
         if: success()

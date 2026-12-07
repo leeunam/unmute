@@ -131,7 +131,7 @@ function login() {
     "<p>Peça uma cotação em português. As ligações e as propostas aparecem aqui, ao vivo, numa sala compartilhada de teste.</p>",
     '<div class="choices">',
     btn("Acompanhar a compra por voz", "demoVoz", ""),
-    '<a class="src" href="/">Abrir demonstração de voz</a>',
+    '<a class="src" href="/voz">Abrir demonstração de voz</a>',
     "</div>",
     "</article>",
     "</div>",
@@ -255,8 +255,8 @@ function dashboard() {
     "</div>",
     prod
       ? st.usuario.voz
-        ? '<p class="sep"><a class="src" href="/">Fazer um pedido por voz</a><small> · As ligações e as propostas aparecem aqui, ao vivo.</small></p>'
-        : `<p class="sep"><a class="src" href="/">Testar a negociação por voz</a><small> · As cotações por voz ficam na sala da voz.</small> ${btn("Ver a sala da voz", "demoVoz", "link")}</p>`
+        ? '<p class="sep"><a class="src" href="/voz">Fazer um pedido por voz</a><small> · As ligações e as propostas aparecem aqui, ao vivo.</small></p>'
+        : `<p class="sep"><a class="src" href="/voz">Testar a negociação por voz</a><small> · As cotações por voz ficam na sala da voz.</small> ${btn("Ver a sala da voz", "demoVoz", "link")}</p>`
       : '<p class="sep muted">Cada produtor mantém suas propostas e seu teto de compra em uma área privada.</p>',
     "</article>",
     prod ? historicoPrecos() : "",
@@ -505,7 +505,8 @@ function orderVoz(p) {
       ? html(
           '<section class="proposta fila">',
           `<div><span class="letra">${"AB"[p.ofertas.length]}</span><b>Próximo fornecedor</b></div>`,
-          '<p class="muted">Toca quando a ligação anterior terminar.</p>',
+          // Sem proposta ainda, ninguém ligou: o A toca quando o produtor disser «pode ligar».
+          `<p class="muted">${p.ofertas.length ? "Toca quando a ligação com o A terminar." : "Toca quando o produtor disser “pode ligar”."}</p>`,
           "</section>",
         )
       : "";

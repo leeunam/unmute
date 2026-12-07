@@ -53,7 +53,8 @@ npm run build && npm start   # num terminal (dev também funciona, mas compila a
 npm run tunel                # noutro: mostra um endereço https://…trycloudflare.com
 ```
 
-Abra **o endereço do túnel** no navegador, clique em **Falar com o agente**, permita o microfone e diga o pedido,
+Abra **o endereço do túnel** no navegador: a raiz é a página inicial, com o mapa do que testar. A demo de voz fica em
+**`/voz`**. Clique em **Falar com o agente**, permita o microfone e diga o pedido,
 por exemplo: "Oi, preciso falar com meu fornecedor de combustível, pra reabastecer até quinta. Desenrola um preço de
 até 15 mil." O cartão **Pedido** se preenche enquanto você fala.
 A Agora precisa chamar a nossa rota de LLM pela internet. Por isso o app é aberto pelo túnel, e o servidor
@@ -83,7 +84,7 @@ Reconhecimento de fala e voz não precisam de chave: usam o modo gerenciado da A
 URL=https://<endereço-do-túnel> ./scripts/audio-falso.sh
 ```
 
-Precisa do `ffmpeg`. O Chrome abre em `/?auto=75`: a conversa começa sozinha, encerra depois de 75 s e o terminal
+Precisa do `ffmpeg`. O Chrome abre em `/voz?auto=75`: a conversa começa sozinha, encerra depois de 75 s e o terminal
 do servidor imprime as linhas `[latencia-navegador]` e `[latencia-agora]`.
 
 ### A compra inteira: A, depois B, comparar e fechar
@@ -231,6 +232,9 @@ servidor Next.js ◀──(túnel cloudflared)──── POST /api/llm/chat/co
   que ele disse ("fecha com o B") no lugar do que o modelo mandou e só cancela com pedido explícito.
 - Cada ligação fica guardada pelo id do fornecedor (`ligacao(id)` em `lib/negociacao.ts`), e a URL do LLM de cada
   agente leva `?fornecedor=a`. Assim, quando B começa a tocar, A ainda vê "encerrada" e desliga depois da despedida.
+- `app/page.tsx`: a página inicial (como testar, outros caminhos e as capacidades de `lib/capacidades.ts`, que também
+  geram o `docs/CAPACIDADES.md`). `next.config.ts` manda `/?auto=N` para `/voz?auto=N`.
+- `app/voz`: a tela de voz do produtor.
 - `app/fornecedor/[id]`: a tela de celular do fornecedor.
 - `app/api/llm/chat/completions`: o LLM do agente. Recebe o pedido da Agora e responde em streaming pelo
   AI SDK com a feita.ai. Roda a tool `criar_tarefa` numa chamada só ao LLM. Depois da tool,

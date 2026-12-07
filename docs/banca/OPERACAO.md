@@ -1,6 +1,7 @@
 # Ensaio do painel de compras
 
-A raiz do domínio é a demo de voz, com os celulares A e B. O painel de compras abre em `/painel`. A voz guarda o
+A raiz do domínio é a página inicial, com o mapa do que testar. A demo de voz abre em `/voz`, com os celulares A e B, e o
+painel de compras abre em `/painel`. A voz guarda o
 estado em memória. O painel usa SQLite para contas, sessões, convites, contatos, pedidos, ofertas e aprovação.
 
 ## Ensaio local sem custo de API

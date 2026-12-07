@@ -1,395 +1,344 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
-import { resumir, type Resumo } from "@/lib/resumo";
-import type { IAgoraRTCClient, IMicrophoneAudioTrack, IRemoteAudioTrack } from "agora-rtc-sdk-ng";
-import { DeviceMobile, Plant } from "@phosphor-icons/react/dist/ssr";
+// A landing: quem chega pelo QR, pelo post da NewHack ou por um link do time descobre aqui o que testar
+// e o que o Desenrola faz. A demo de voz mora em /voz (links antigos /?auto=N vão para lá: next.config.ts).
+import type { ComponentType, ReactNode } from "react";
+import {
+  ArrowRight,
+  ArrowsClockwise,
+  ArrowSquareOut,
+  ChatCircleText,
+  CheckCircle,
+  ClockCounterClockwise,
+  DeviceMobile,
+  FileCsv,
+  GithubLogo,
+  Headphones,
+  LockKey,
+  MapPin,
+  Microphone,
+  PhoneCall,
+  Plant,
+  Scales,
+  SquaresFour,
+  Storefront,
+  Timer,
+  Trophy,
+  UsersThree,
+  Calculator,
+} from "@phosphor-icons/react/dist/ssr";
+import type { IconProps } from "@phosphor-icons/react";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { ChamadaHero } from "@/components/produtor/chamada-hero";
-import { ConversaAoVivo } from "@/components/produtor/conversa-ao-vivo";
-import { CartaoPedido } from "@/components/produtor/cartao-pedido";
-import { CartaoLatencia } from "@/components/produtor/cartao-latencia";
-import { CartaoCompra, type Compra } from "@/components/produtor/cartao-compra";
+import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { ChatBubble } from "@/components/ui/chat-bubble";
+import { CAPACIDADES } from "@/lib/capacidades";
+import { cn } from "@/lib/utils";
 
-type Sessao = { appId: string; channel: string; uid: number; token: string; agentId: string };
-type Turnos = {
-  turnos: { turno: number; inicio: string; fim: string; e2e_ms: number | null; segmentos: Record<string, number> }[];
-  resumo: Resumo;
+type Icone = ComponentType<IconProps>;
+
+const REPO = "https://github.com/leeunam/unmute";
+const POST = "https://newhack.vc/blog/quando-a-voz-encontra-um-problema-real-unmute";
+
+const ICONE_CAPACIDADE: Record<string, Icone> = {
+  pedido: ChatCircleText,
+  ligacao: PhoneCall,
+  teto: LockKey,
+  codigo: Calculator,
+  comparacao: Scales,
+  aprovacao: CheckCircle,
+  memoria: ClockCounterClockwise,
+  painel: SquaresFour,
+  cadastro: FileCsv,
+  busca: MapPin,
+  reserva: ArrowsClockwise,
+  latencia: Timer,
 };
 
-// Medição no navegador: do último instante com voz no microfone até o
-// primeiro áudio do agente. Inclui rede e o silêncio que o VAD espera.
-const POLL_MS = 30;
-const LIMIAR_USUARIO = 0.08;
-const LIMIAR_AGENTE = 0.03;
-const SILENCIO_AGENTE_MS = 600;
-
-type EstadoTarefa = {
-  tarefa: Record<string, string | number | undefined>;
-  faltando: string[];
-  completa: boolean;
-  conversa: { quem: string; texto: string }[];
-  compra: Compra;
-};
-const postar = (url: string, body: unknown) =>
-  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-const CAMPOS: [string, string][] = [
-  ["produto", "Produto"],
-  ["quantidade", "Quantidade"],
-  ["unidade", "Unidade"],
-  ["prazo_entrega", "Entrega até"],
-  ["teto_total", "Teto total"],
-  ["local_entrega", "Local"],
-  ["observacoes", "Observações"],
+// Medidos e registrados em TESTES.md e no README.
+const NUMEROS: { valor: string; rotulo: string }[] = [
+  { valor: "1,54 s", rotulo: "até a resposta começar, numa conversa simples" },
+  { valor: "1,8 a 2,0 s", rotulo: "no fluxo completo, com o pedido e as ligações" },
+  { valor: "14 de 14", rotulo: "negociações em texto, e o teto nunca apareceu na fala" },
+  { valor: "71", rotulo: "testes automáticos das regras e do painel, sem LLM" },
 ];
-function valorCampo(k: string, t: EstadoTarefa["tarefa"]) {
-  const v = t[k];
-  if (v === undefined) return undefined;
-  if (k === "teto_total") return `R$ ${Number(v).toLocaleString("pt-BR")}`;
-  if (k === "quantidade") return Number(v).toLocaleString("pt-BR");
-  if (k === "prazo_entrega") {
-    const d = new Date(`${v}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" });
-    return t.prazo_falado ? `${d} ("${t.prazo_falado}")` : d;
-  }
-  return String(v);
-}
 
-// Resumo de uma linha do pedido, para quando a compra já começou: "2.500 L de Diesel S10 · até qui 26/11 · teto R$ 15.000".
-function resumoPedido(t: EstadoTarefa["tarefa"]) {
-  const un = t.unidade === "litros" ? "L" : t.unidade;
-  const prazo = t.prazo_entrega
-    ? new Date(`${t.prazo_entrega}T12:00:00Z`)
-        .toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })
-        .replace(/\.,?/g, "")
-    : undefined;
-  return [
-    `${Number(t.quantidade).toLocaleString("pt-BR")} ${un} de ${t.produto}`,
-    prazo && `até ${prazo}`,
-    t.teto_total !== undefined && `teto R$ ${Number(t.teto_total).toLocaleString("pt-BR")}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
+// Os celulares abrem em outra aba: quem faz o fornecedor fica com a sua tela aberta.
+const novaAba = { target: "_blank", rel: "noreferrer" } as const;
 
-// A tarefa fica em memória no servidor; a página consulta a cada 500 ms
-// (mais simples que SSE e não sofre com buffer do túnel).
-function useTarefa() {
-  const [t, setT] = useState<EstadoTarefa | null>(null);
-  useEffect(() => {
-    let vivo = true;
-    const tick = async () => {
-      try {
-        const r = await fetch("/api/tarefa", { cache: "no-store" });
-        if (vivo && r.ok) setT(await r.json());
-      } catch {}
-    };
-    tick();
-    const id = setInterval(tick, 500);
-    return () => {
-      vivo = false;
-      clearInterval(id);
-    };
-  }, []);
-  return t;
-}
-
-export default function Home() {
-  const [estado, setEstado] = useState<"parado" | "conectando" | "conversando" | "encerrando">("parado");
-  const [status, setStatus] = useState("");
-  const [erro, setErro] = useState("");
-  const [usuarioFalando, setUsuarioFalando] = useState(false);
-  const [agenteFalando, setAgenteFalando] = useState(false);
-  const [latencias, setLatencias] = useState<number[]>([]);
-  const [turnos, setTurnos] = useState<Turnos | null>(null);
-
-  const client = useRef<IAgoraRTCClient | null>(null);
-  const mic = useRef<IMicrophoneAudioTrack | null>(null);
-  const remoto = useRef<IRemoteAudioTrack | null>(null);
-  const sessao = useRef<Sessao | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  function medir() {
-    let ultimaVozUsuario = 0;
-    let agenteAtivo = false;
-    let agenteQuietoDesde = performance.now();
-    let fimUltimaFalaAgente = 0;
-
-    timer.current = setInterval(() => {
-      const agora = performance.now();
-      const u = mic.current?.getVolumeLevel() ?? 0;
-      const a = remoto.current?.getVolumeLevel() ?? 0;
-
-      // Voz do usuário enquanto o agente fala é ignorada (pode ser eco).
-      const usuarioAtivo = u > LIMIAR_USUARIO;
-      setUsuarioFalando(usuarioAtivo);
-      if (usuarioAtivo && !agenteAtivo) ultimaVozUsuario = agora;
-
-      if (a > LIMIAR_AGENTE) {
-        if (!agenteAtivo) {
-          agenteAtivo = true;
-          setAgenteFalando(true);
-          if (ultimaVozUsuario > fimUltimaFalaAgente) {
-            const ms = Math.round(agora - ultimaVozUsuario);
-            setLatencias((l) => [...l, ms]);
-          }
-        }
-        agenteQuietoDesde = agora;
-        ultimoSomAgente.current = agora;
-      } else if (agenteAtivo && agora - agenteQuietoDesde > SILENCIO_AGENTE_MS) {
-        agenteAtivo = false;
-        setAgenteFalando(false);
-        fimUltimaFalaAgente = agenteQuietoDesde;
-      }
-    }, POLL_MS);
-  }
-
-  // Grava a voz do agente para comparar TTS de ouvido (scripts/rodada.mjs lê window.__gravacao).
-  const gravador = useRef<MediaRecorder | null>(null);
-  function gravarAgente() {
-    const track = remoto.current?.getMediaStreamTrack();
-    if (!track || gravador.current || typeof MediaRecorder === "undefined") return;
-    const partes: Blob[] = [];
-    const rec = new MediaRecorder(new MediaStream([track]));
-    rec.ondataavailable = (e) => partes.push(e.data);
-    const w = window as unknown as { __gravacao?: Promise<string> };
-    w.__gravacao = new Promise((resolve) => {
-      rec.onstop = async () => {
-        const buf = await new Blob(partes, { type: rec.mimeType }).arrayBuffer();
-        let bin = "";
-        new Uint8Array(buf).forEach((b) => (bin += String.fromCharCode(b)));
-        resolve(btoa(bin));
-      };
-    });
-    rec.start(1000);
-    gravador.current = rec;
-  }
-
-  const ultimoSomAgente = useRef(0);
-
-  // retorno: o produtor atende a ligação de volta com as ofertas (o agente abre com a recomendação).
-  async function iniciar(retorno = false) {
-    setErro("");
-    setTurnos(null);
-    setLatencias([]);
-    setEstado("conectando");
-    try {
-      setStatus("Subindo o agente na Agora…");
-      const res = await fetch("/api/sessao", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ retorno }),
-      });
-      const dados = await res.json();
-      if (!res.ok) throw new Error(dados.erro ?? `Falha ao iniciar (${res.status})`);
-      sessao.current = dados as Sessao;
-
-      setStatus("Entrando no canal de voz…");
-      // Import dinâmico: o SDK da Agora usa window e quebraria no servidor.
-      const AgoraRTC = (await import("agora-rtc-sdk-ng")).default;
-      const c = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
-      client.current = c;
-
-      c.on("user-published", async (user, mediaType) => {
-        if (mediaType !== "audio") return;
-        await c.subscribe(user, "audio");
-        remoto.current = user.audioTrack ?? null;
-        remoto.current?.play();
-        gravarAgente();
-        setStatus("Pode falar. O agente está ouvindo.");
-      });
-      c.on("user-unpublished", () => {
-        remoto.current = null;
-      });
-
-      await c.join(dados.appId, dados.channel, dados.token, dados.uid);
-      mic.current = await AgoraRTC.createMicrophoneAudioTrack({ AEC: true, ANS: true, AGC: true });
-      await c.publish([mic.current]);
-      setEstado("conversando");
-      setStatus("Esperando o agente entrar…");
-      medir();
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : String(e));
-      setStatus("");
-      await desligarLocal();
-      setEstado("parado");
-    }
-  }
-
-  async function desligarLocal() {
-    if (gravador.current?.state === "recording") gravador.current.stop();
-    gravador.current = null;
-    if (timer.current) clearInterval(timer.current);
-    timer.current = null;
-    mic.current?.close();
-    mic.current = null;
-    remoto.current = null;
-    await client.current?.leave().catch(() => {});
-    client.current = null;
-    setUsuarioFalando(false);
-    setAgenteFalando(false);
-  }
-
-  async function encerrar() {
-    // Pode ser chamado duas vezes (fim automático e ?auto=N): só a 1ª encerra.
-    const s = sessao.current;
-    if (!s) return;
-    sessao.current = null;
-    setEstado("encerrando");
-    setStatus("Encerrando…");
-    await desligarLocal();
-    try {
-      await fetch("/api/encerrar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channel: s.channel, agentId: s.agentId }),
-      });
-      await fetch("/api/latencia", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ agentId: s.agentId, navegador_ms: latencias }),
-      }).catch(() => {});
-      // Os turnos podem demorar um pouco para aparecer depois que o agente sai.
-      for (let tentativa = 1; tentativa <= 5; tentativa++) {
-        setStatus(`Buscando a latência medida pela Agora (tentativa ${tentativa})…`);
-        await new Promise((r) => setTimeout(r, 3000));
-        const res = await fetch(`/api/latencia?channel=${s.channel}&agentId=${s.agentId}`);
-        const dados = await res.json();
-        if (res.ok && dados.turnos?.length) {
-          setTurnos(dados);
-          break;
-        }
-        if (!res.ok) setErro(dados.erro ?? `Falha ao buscar turnos (${res.status})`);
-      }
-      setStatus(`Sessão encerrada. Agente ${s.agentId}.`);
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : String(e));
-    } finally {
-      setEstado("parado");
-    }
-  }
-
-  const resumoNavegador = resumir(latencias);
-  const tarefa = useTarefa();
-  const estadoCompra = tarefa?.compra.estado;
-  const tocando = estadoCompra === "OFERTAS_COLETADAS" && estado === "parado";
-  // Durante as ligações, a conversa mostrada é a do fornecedor da vez.
-  const ligacaoAtual = tarefa?.compra.ligacoes.findLast((l) => l.status === "em_andamento" || (l.status === "encerrada" && /^LIGANDO/.test(estadoCompra ?? "")));
-
-  // Modo automático para medir sem ninguém clicar: /?auto=70 começa sozinho e encerra depois de
-  // 70 s (scripts/rodada.mjs). Se a compra está ligando para os fornecedores, espera a ligação de
-  // volta tocar e atende.
-  const iniciarRef = useRef(iniciar);
-  const encerrarRef = useRef(encerrar);
-  iniciarRef.current = iniciar;
-  encerrarRef.current = encerrar;
-  const autoIniciado = useRef(false);
-  useEffect(() => {
-    const auto = Number(new URLSearchParams(window.location.search).get("auto"));
-    // A trava evita subir dois agentes quando o React roda o efeito duas vezes (dev).
-    if (!auto || autoIniciado.current || !estadoCompra) return;
-    if (/^LIGANDO/.test(estadoCompra)) return; // espera tocar
-    autoIniciado.current = true;
-    iniciarRef.current(estadoCompra === "OFERTAS_COLETADAS");
-    setTimeout(() => encerrarRef.current(), auto * 1000);
-  }, [estadoCompra]);
-
-  // A sessão termina sozinha quando a compra muda de fase: depois do "vou ligar pros fornecedores"
-  // e depois do "fechado". Espera o agente terminar de falar (1,2 s de silêncio, máx. 15 s).
-  const estadoAnterior = useRef(estadoCompra);
-  useEffect(() => {
-    const antes = estadoAnterior.current;
-    estadoAnterior.current = estadoCompra;
-    if (estado !== "conversando" || !antes || antes === estadoCompra) return;
-    if (!["LIGANDO_A", "FECHADA", "CANCELADA"].includes(estadoCompra ?? "")) return;
-    const desde = performance.now();
-    const t = setInterval(() => {
-      const agora = performance.now();
-      const falouDepois = ultimoSomAgente.current > desde;
-      if ((falouDepois && agora - ultimoSomAgente.current > 1200) || agora - desde > 15000) {
-        clearInterval(t);
-        encerrarRef.current();
-      }
-    }, 200);
-    return () => clearInterval(t);
-  }, [estadoCompra, estado]);
-
+function Botao({
+  href,
+  icone: I,
+  children,
+  variante = "tertiary",
+  tamanho = "default",
+  aba,
+}: {
+  href: string;
+  icone: Icone;
+  children: ReactNode;
+  variante?: "primary" | "tertiary";
+  tamanho?: "default" | "lg";
+  aba?: boolean;
+}) {
   return (
-    <main className="tela mx-auto max-w-[1360px] px-6 pt-6 pb-16 xl:px-10">
-      <header className="mb-5 flex flex-wrap items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-xl bg-surface-accent text-primary-ink">
-          <Plant weight="duotone" className="size-6" />
-        </span>
-        <div className="min-w-0 flex-1 basis-72">
-          <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.015em]">Desenrola Agro</h1>
-          <p className="text-sm text-muted-foreground">Fale o que precisa comprar. O agente anota o pedido e pergunta o que faltar.</p>
-        </div>
-        {/* Os celulares simulados dos fornecedores, sempre à mão (abrem em nova aba). */}
-        <nav aria-label="Celulares dos fornecedores" className="ml-auto flex shrink-0 gap-2">
-          {(["a", "b"] as const).map((id) => (
-            <a key={id} href={`/fornecedor/${id}`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "tertiary", size: "sm" })}>
-              <DeviceMobile weight="duotone" />
-              Celular do {id.toUpperCase()}
-            </a>
-          ))}
-        </nav>
-        {/* Discreto de propósito: a demo da banca é a voz; o painel de compras fica a um clique. */}
-        <a href="/painel?voz" className="self-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-          Painel de compras
-        </a>
-      </header>
+    <a href={href} {...(aba ? novaAba : {})} className={cn(buttonVariants({ variant: variante, size: tamanho }), "w-full sm:w-auto")}>
+      <I weight="duotone" />
+      {children}
+    </a>
+  );
+}
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:gap-8">
-        <div className="space-y-6">
-          <ChamadaHero
-            estado={estado}
-            usuarioFalando={usuarioFalando}
-            agenteFalando={agenteFalando}
-            status={status}
-            erro={erro}
-            tocando={tocando}
-            onIniciar={() => iniciar(tocando)}
-            onEncerrar={encerrar}
-          />
-          {ligacaoAtual ? (
-            <ConversaAoVivo
-              falas={ligacaoAtual.conversa}
-              eu="agente"
-              nomes={{ agente: "Agente", fornecedor: `Fornecedor ${ligacaoAtual.fornecedor.id.toUpperCase()}` }}
-              titulo={`Ligação com o fornecedor ${ligacaoAtual.fornecedor.id.toUpperCase()}`}
-            />
-          ) : (
-            <ConversaAoVivo falas={tarefa?.conversa ?? []} />
-          )}
-          <CartaoLatencia navegador={resumoNavegador} agora={turnos} />
+function Selo({ icone: I }: { icone: Icone }) {
+  return (
+    <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-surface-accent text-primary-ink">
+      <I weight="duotone" className="size-5" />
+    </span>
+  );
+}
+
+function Secao({ id, titulo, sub, children }: { id: string; titulo: string; sub?: string; children: ReactNode }) {
+  return (
+    // data-slot: sem ele, o estilo antigo de <section> (globals.css) transformaria a seção num cartão.
+    <section data-slot="secao" aria-labelledby={id} className="mt-14 sm:mt-16">
+      <h2 id={id} className="text-[22px] leading-tight font-semibold tracking-[-0.015em]">
+        {titulo}
+      </h2>
+      {sub ? <p className="mt-1.5 max-w-[62ch] text-[15px] text-muted-foreground">{sub}</p> : null}
+      <div className="mt-6">{children}</div>
+    </section>
+  );
+}
+
+const PASSOS: { titulo: string; texto: ReactNode; botoes: ReactNode }[] = [
+  {
+    titulo: "Faça o pedido",
+    texto: (
+      <>
+        Toque no microfone e peça, por exemplo: <i>“Preciso de diesel S10 pra reabastecer até quinta, desenrola um preço de até
+        15 mil.”</i> Responda o que o agente perguntar e diga “pode ligar”.
+      </>
+    ),
+    botoes: (
+      <Botao href="/voz" icone={Microphone} variante="primary">
+        Demo de voz
+      </Botao>
+    ),
+  },
+  {
+    titulo: "Atenda os celulares",
+    texto: (
+      <>
+        Alguém atende o celular do A e negocia como fornecedor. Quando a ligação acaba, o do B toca sozinho. O ideal é cada
+        celular num computador diferente, para não dar eco.
+      </>
+    ),
+    botoes: (
+      <>
+        <Botao href="/fornecedor/a" icone={DeviceMobile} aba>
+          Celular do fornecedor A
+        </Botao>
+        <Botao href="/fornecedor/b" icone={DeviceMobile} aba>
+          Celular do fornecedor B
+        </Botao>
+      </>
+    ),
+  },
+  {
+    titulo: "Diga “fecha”",
+    texto: (
+      <>
+        A tela do produtor toca com as duas propostas e a recomendação. Atenda e diga “fecha”, ou aprove a proposta no painel.
+        Nada é comprado sem isso.
+      </>
+    ),
+    botoes: (
+      <Botao href="/painel?voz" icone={CheckCircle}>
+        Aprovar no painel
+      </Botao>
+    ),
+  },
+];
+
+const CAMINHOS: { titulo: string; texto: string; icone: Icone; botoes: ReactNode }[] = [
+  {
+    titulo: "Painel do produtor",
+    texto:
+      "As cotações, as propostas lado a lado com frete e prazo, o que você pagou a cada fornecedor e a busca de fornecedores por região. Entre em “Sou produtor”.",
+    icone: Storefront,
+    botoes: (
+      <Botao href="/painel" icone={ArrowRight}>
+        Abrir o painel
+      </Botao>
+    ),
+  },
+  {
+    titulo: "Painel da cooperativa",
+    texto:
+      "Os cooperados, a última cotação de cada um, o convite para novos e a importação da base por CSV. Entre em “Sou cooperativa”.",
+    icone: UsersThree,
+    botoes: (
+      <Botao href="/painel" icone={ArrowRight}>
+        Abrir o painel
+      </Botao>
+    ),
+  },
+  {
+    titulo: "Celular do fornecedor",
+    texto:
+      "A tela que imita o telefone de quem vende. Toca quando o agente liga, e quem atende faz o papel do fornecedor. Nenhuma empresa real é chamada.",
+    icone: DeviceMobile,
+    botoes: (
+      <>
+        <Botao href="/fornecedor/a" icone={DeviceMobile} aba>
+          Celular do A
+        </Botao>
+        <Botao href="/fornecedor/b" icone={DeviceMobile} aba>
+          Celular do B
+        </Botao>
+      </>
+    ),
+  },
+];
+
+export default function Landing() {
+  return (
+    <main className="tela mx-auto max-w-[1120px] px-5 pt-8 pb-12 sm:px-8 sm:pt-12">
+      {/* Topo: o que é, e o botão para testar. */}
+      <div className="grid items-center gap-10 sm:mt-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div>
+          <span className="mb-5 grid size-11 place-items-center rounded-xl bg-surface-accent text-primary-ink">
+            <Plant weight="duotone" className="size-6" />
+          </span>
+          <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.02em] sm:text-[44px]">Desenrola Agro</h1>
+          <p className="mt-4 max-w-[34ch] text-[19px] leading-snug text-foreground/85 sm:text-[22px]">
+            O agente de voz que liga para os fornecedores, negocia e traz a melhor proposta para o produtor aprovar.
+          </p>
+          <div className="mt-8">
+            <Botao href="/voz" icone={Microphone} variante="primary" tamanho="lg">
+              Testar a demo de voz
+            </Botao>
+          </div>
+          <p className="mt-4 max-w-[56ch] text-sm text-muted-foreground">
+            Você pede um insumo falando, o agente confirma o pedido e liga para dois fornecedores simulados.
+          </p>
+          <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground">
+            <Headphones weight="duotone" className="mt-0.5 size-4 shrink-0 text-primary-ink" />
+            Use fone de ouvido: sem ele, o agente escuta a própria voz.
+          </p>
         </div>
 
-        <div className="space-y-6">
-          <CartaoPedido
-            resumo={estadoCompra && estadoCompra !== "CRIADA" && tarefa ? resumoPedido(tarefa.tarefa) : undefined}
-            completa={tarefa?.completa ?? false}
-            campos={
-              tarefa
-                ? CAMPOS.map(([k, rotulo]) => ({
-                    chave: k,
-                    rotulo,
-                    valor: valorCampo(k, tarefa.tarefa),
-                    faltando: tarefa.faltando.includes(k),
-                    largo: k === "prazo_entrega" || k === "local_entrega" || k === "observacoes",
-                  }))
-                : null
-            }
-          />
-          {tarefa && (
-            <CartaoCompra
-              compra={tarefa.compra}
-              pedidoCompleto={tarefa.completa}
-              onLigar={() => postar("/api/compra", { acao: "ligar" })}
-              onAprovar={(id) => postar("/api/compra", { acao: "aprovar", oferta_id: id })}
-              onCancelar={() => postar("/api/compra", { acao: "cancelar" })}
-            />
-          )}
-        </div>
+        {/* O pedido e a volta do agente, como aparecem na demo. */}
+        <Card className="flex flex-col gap-3 rounded-3xl bg-surface-2 p-5 sm:p-6" aria-label="Exemplo de conversa">
+          <ChatBubble direction="outbound" signature="Produtor">
+            Oi, preciso falar com meu fornecedor de combustível, pra reabastecer até quinta. Desenrola um preço de até 15 mil.
+          </ChatBubble>
+          <ChatBubble direction="inbound" signature="Agente">
+            Quantos litros?
+          </ChatBubble>
+          <ChatBubble direction="inbound" signature="Agente, depois das ligações">
+            O A sai por catorze mil e duzentos, com entrega na quarta. O B é mais barato, mas só entrega na sexta. Fecho com o A?
+          </ChatBubble>
+          <ChatBubble direction="outbound" signature="Produtor">
+            Fecha.
+          </ChatBubble>
+        </Card>
       </div>
+
+      <Secao id="como-testar" titulo="Como testar" sub="Três passos. Dá para fazer sozinho, mas fica melhor com alguém atendendo os celulares.">
+        <ol className="grid gap-4 md:grid-cols-3">
+          {PASSOS.map((p, i) => (
+            <li key={p.titulo}>
+              <Card className="flex h-full flex-col p-6">
+                <span className="grid size-8 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground tabular-nums">
+                  {i + 1}
+                </span>
+                <CardTitle as="h3" className="mt-4">
+                  {p.titulo}
+                </CardTitle>
+                <CardDescription className="mt-2 flex-1 text-[15px] leading-relaxed">{p.texto}</CardDescription>
+                <div className="mt-5 flex flex-wrap gap-2">{p.botoes}</div>
+              </Card>
+            </li>
+          ))}
+        </ol>
+      </Secao>
+
+      <Secao id="outros-caminhos" titulo="Outros caminhos" sub="O painel de compras e os celulares abrem sem microfone.">
+        <div className="grid gap-4 md:grid-cols-3">
+          {CAMINHOS.map((c) => (
+            <Card key={c.titulo} className="flex h-full flex-col p-6">
+              <div className="flex items-center gap-3">
+                <Selo icone={c.icone} />
+                <CardTitle as="h3">{c.titulo}</CardTitle>
+              </div>
+              <CardDescription className="mt-3 flex-1 text-[15px] leading-relaxed">{c.texto}</CardDescription>
+              <div className="mt-5 flex flex-wrap gap-2">{c.botoes}</div>
+            </Card>
+          ))}
+        </div>
+      </Secao>
+
+      <Secao
+        id="o-que-faz"
+        titulo="O que o Desenrola faz"
+        sub="O modelo conversa; as regras que não podem falhar moram no código."
+      >
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {CAPACIDADES.map((c) => {
+            const I = ICONE_CAPACIDADE[c.id] ?? Plant;
+            return (
+              <li key={c.id}>
+                <Card className="flex h-full flex-col p-6">
+                  <Selo icone={I} />
+                  <CardTitle as="h3" className="mt-4">
+                    {c.titulo}
+                  </CardTitle>
+                  <CardDescription className="mt-2 flex-1 text-[15px] leading-relaxed">{c.frase}</CardDescription>
+                  {c.onde ? (
+                    <p className="mt-4 text-[13px] text-muted-foreground">
+                      Onde ver:{" "}
+                      {c.onde.href ? (
+                        <a href={c.onde.href} className="font-medium underline-offset-4 hover:underline">
+                          {c.onde.texto}
+                        </a>
+                      ) : (
+                        c.onde.texto
+                      )}
+                    </p>
+                  ) : null}
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      </Secao>
+
+      <footer className="mt-16 border-t border-border pt-10">
+        <h2 className="text-sm font-medium text-muted-foreground">O que medimos</h2>
+        <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4">
+          {NUMEROS.map((n) => (
+            <p key={n.valor} className="m-0">
+              <span className="block text-[26px] leading-none font-semibold tracking-[-0.02em] tabular-nums">{n.valor}</span>
+              <span className="mt-2 block text-[13px] leading-snug text-muted-foreground">{n.rotulo}</span>
+            </p>
+          ))}
+        </div>
+        <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <a href={POST} {...novaAba} className="inline-flex items-center gap-2 no-underline">
+            <Badge variant="status" tone="success" size="lg" icon={false}>
+              <Trophy weight="duotone" />
+              1º lugar no UNMUTE by Agora, 2026
+            </Badge>
+            <ArrowSquareOut className="size-4 text-muted-foreground" />
+          </a>
+          <a href={REPO} {...novaAba} className="inline-flex items-center gap-2 text-sm font-medium underline-offset-4 hover:underline">
+            <GithubLogo weight="duotone" className="size-[18px]" />
+            Código no GitHub
+          </a>
+        </div>
+        <p className="mt-6 text-[13px] text-muted-foreground">
+          Na demo, os fornecedores são pessoas numa tela que imita o celular. Nenhuma empresa real é chamada.
+        </p>
+      </footer>
     </main>
   );
 }
