@@ -293,7 +293,7 @@ function contatos() {
   const importacao = form(
     "importar",
     html(
-      `<p>Use até 200 linhas em UTF-8 e o modelo abaixo, só com ${nome}s. Duplicatas são ignoradas.</p>`,
+      `<p>Até 200 linhas por arquivo, no modelo abaixo, só com ${nome}s. Duplicatas são ignoradas.</p>`,
       `<a class="src" href="${modelo}" download>Baixar modelo CSV</a>`,
       '<label>Arquivo .csv<input required type="file" name="arquivo" accept=".csv,text/csv"></label>',
     ),
@@ -723,6 +723,7 @@ async function act(t) {
   }
 }
 const escText = (s) => String(s);
+const LOTE = 200; // contatos por importação (portal/api.mjs)
 // O Excel em português salva "CSV (separado por vírgulas)" em Windows-1252, não em UTF-8: lido como UTF-8,
 // "São José" virava "S�o Jos�". Tenta UTF-8 estrito e, se não for, lê como Windows-1252.
 async function textoDoArquivo(arquivo) {
@@ -791,9 +792,17 @@ async function submit(f) {
     return;
   }
   if (a === "contato" || a === "importar") {
-    if (a === "importar" && v.arquivo.size > 90000)
-      throw Error("Arquivo muito grande. Divida em lotes de até 200 contatos.");
     const itens = a === "contato" ? [v] : csv(await textoDoArquivo(v.arquivo));
+    // O servidor aceita até 200 por lote; antes, um arquivo de 1.000 linhas voltava só com "Lote muito grande.".
+    if (itens.length > LOTE) {
+      const partes = Math.ceil(itens.length / LOTE);
+      throw Error(
+        `O arquivo tem ${itens.length.toLocaleString("pt-BR")} linhas, e o limite é ${LOTE} por importação. ` +
+          `Divida em ${partes} arquivos de até ${LOTE} linhas e importe um de cada vez.`,
+      );
+    }
+    if (a === "importar" && v.arquivo.size > 90000)
+      throw Error(`Arquivo muito grande para ${itens.length} linhas. Confira se há campos muito longos.`);
     const r = await api({ acao: "contatos", itens });
     await refresh();
     say(`${r.qtd} cadastro(s) incluído(s). ${itens.length - r.qtd} duplicata(s).`);
