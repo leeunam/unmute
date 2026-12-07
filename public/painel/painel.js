@@ -180,6 +180,11 @@ const porVoz = (p) => p.origem === "voz";
 const aberta = (p) => porVoz(p) && !["FECHADA", "CANCELADA"].includes(p.estado);
 const decidindo = (p) => ["OFERTAS_COLETADAS", "AGUARDANDO_APROVACAO"].includes(p.estado);
 const unidade = (p) => p.unidade || "litros";
+// A quantidade com a unidade: "1 tonelada", "30 sacos". Nas listas (curto), litros vira "L": "180.000 L".
+const quantidade = (x, curto = false) =>
+  curto && /^litros?$/i.test(unidade(x))
+    ? `${x.quant.toLocaleString("pt-BR")} L`
+    : conta(x.quant, esc(unidade(x).replace(/s$/, "")), esc(unidade(x)));
 const seloVoz = () => '<span class="pill voz">por voz</span>';
 function estadoPill(p) {
   if (p.estado === "FECHADA") {
@@ -195,7 +200,7 @@ const pedidoRow = (x) =>
     "<div>",
     `<h3>${esc(x.produto)}</h3>`,
     porVoz(x) ? `<div class="bar tags">${seloVoz()}${estadoPill(x)}</div>` : "",
-    `<small>${x.quant.toLocaleString("pt-BR")} ${/^litros?$/i.test(unidade(x)) ? "L" : esc(unidade(x))} · ${esc(x.cidade)}/${esc(x.uf)} · até ${dt(x.prazo)}</small>`,
+    `<small>${quantidade(x, true)} · ${esc(x.cidade)}/${esc(x.uf)} · até ${dt(x.prazo)}</small>`,
     "</div>",
     btn(
       porVoz(x) ? (aberta(x) ? "Acompanhar" : "Ver cotação") : x.aprovada ? "Ver aprovada" : "Abrir cotação",
@@ -512,7 +517,7 @@ function historicoPrecos() {
           '<ul class="precos">',
           linhas.map(
             (x) =>
-              `<li><span>${esc(x.produto)} · ${x.quant.toLocaleString("pt-BR")} ${porUnidade(x.unidade)}</span><span><b>${money(x.unitario)}/${porUnidade(x.unidade)}</b> em ${dt(x.data)}${x.exemplo ? ' <span class="pill">exemplo</span>' : ""}</span></li>`,
+              `<li><span>${esc(x.produto)} · ${quantidade(x, true)}</span><span><b>${money(x.unitario)}/${porUnidade(x.unidade)}</b> em ${dt(x.data)}${x.exemplo ? ' <span class="pill">exemplo</span>' : ""}</span></li>`,
           ),
           "</ul>",
           "</div>",
@@ -580,7 +585,7 @@ function orderVoz(p) {
     `<div class="bar tags">${seloVoz()}${estadoPill(p)}</div>`,
     "</div>",
     `<h2>${esc(p.produto)}</h2>`,
-    `<p>${p.quant.toLocaleString("pt-BR")} ${esc(unidade(p))} · ${esc(p.cidade)}/${esc(p.uf)}<br>`,
+    `<p>${quantidade(p)} · ${esc(p.cidade)}/${esc(p.uf)}<br>`,
     `Entrega até ${dt(p.prazo)} · Teto de ${money(p.teto)} <small>(só você vê; o agente não sabe)</small></p>`,
     etapas(p),
     '<div class="propostas">',
@@ -609,7 +614,7 @@ function order() {
     '<article class="card">',
     `<p class="kicker">Cotação #${p.id}</p>`,
     `<h2>${esc(p.produto)}</h2>`,
-    `<p>${p.quant.toLocaleString("pt-BR")} ${esc(unidade(p))} · ${esc(p.cidade)}/${esc(p.uf)}<br>`,
+    `<p>${quantidade(p)} · ${esc(p.cidade)}/${esc(p.uf)}<br>`,
     `Entrega até ${dt(p.prazo)} · Teto de ${money(p.teto)}</p>`,
     '<h3 class="sep">Propostas recebidas</h3>',
     p.ofertas.map((o) => ofertaRow(p, o, best)).join("") ||
