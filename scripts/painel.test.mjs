@@ -67,6 +67,7 @@ await test("busca regional filtra insumo, cidade e estado, com origem", async ()
   const b = await buscar("Rondonopolis", "MT", "diesel S10");
   assert.equal(b.lista.length, 2);
   assert.ok(b.lista.every((x) => x.fonte.startsWith("https:")));
+  assert.ok(b.lista.every((x) => x.cidade === "Rondonópolis"), "a cidade sai com a grafia do diretório, não a digitada");
   assert.equal((await buscar("Sorriso", "SP", "Diesel")).lista.length, 0);
   assert.equal((await buscar("Sorriso", "MT", "Farelo")).lista.length, 0);
 });

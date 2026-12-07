@@ -25,11 +25,13 @@ export async function buscar(cidade, uf, produto, key = process.env.BRAVE_SEARCH
     uf === "MT" && /diesel/.test(norm(produto))
       ? catalogo
           .filter((x) => x.cidades.some((c) => norm(c) === norm(cidade)))
-          .map(({ nome, fonte, contato }) => ({
+          .map(({ nome, fonte, contato, cidades }) => ({
             nome,
             fonte,
             contato,
-            cidade,
+            // A grafia do diretório ("Rondonópolis"), não a digitada ("rondonopolis"): salvar duas vezes o mesmo
+            // fornecedor, com e sem acento, criaria dois cadastros (a chave única não ignora acento).
+            cidade: cidades.find((c) => norm(c) === norm(cidade)),
             origem: "Diretório de exemplo (fictício)",
           }))
       : [];
