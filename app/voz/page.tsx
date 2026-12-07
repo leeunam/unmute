@@ -10,6 +10,8 @@ import { ConversaAoVivo } from "@/components/produtor/conversa-ao-vivo";
 import { CartaoPedido } from "@/components/produtor/cartao-pedido";
 import { CartaoLatencia } from "@/components/produtor/cartao-latencia";
 import { CartaoCompra, type Compra } from "@/components/produtor/cartao-compra";
+import dynamic from "next/dynamic";
+import type { FixtureVoz } from "@/lib/pior-caso/voz";
 
 type Sessao = { appId: string; channel: string; uid: number; token: string; agentId: string };
 type Turnos = {
@@ -73,9 +75,26 @@ function resumoPedido(t: EstadoTarefa["tarefa"]) {
 
 // A tarefa fica em memória no servidor; a página consulta a cada 500 ms
 // (mais simples que SSE e não sofre com buffer do túnel).
+// O toggle de dados de pior caso: só em desenvolvimento (em produção, nem entra no bundle).
+const AlternarVoz =
+  process.env.NODE_ENV !== "production" ? dynamic(() => import("@/components/dev/alternar-dados").then((m) => m.AlternarVoz)) : null;
+// Em desenvolvimento, /voz?data=pior troca a resposta pelo fixture (lib/pior-caso/voz.ts) e não consulta nada.
 function useTarefa() {
   const [t, setT] = useState<EstadoTarefa | null>(null);
+  const [fixture, setFixture] = useState<FixtureVoz | null>(null);
   useEffect(() => {
+    // Só em desenvolvimento: em produção o bloco some, e o fixture nem entra no bundle.
+    if (process.env.NODE_ENV !== "production") {
+      const dados = new URLSearchParams(location.search).get("data");
+      if (dados && dados !== "demo") {
+        import("@/lib/pior-caso/voz").then(({ VOZ }) => {
+          const f = VOZ[dados] ?? VOZ.pior;
+          setT(f.tarefa);
+          setFixture(f);
+        });
+        return;
+      }
+    }
     let vivo = true;
     const tick = async () => {
       try {
@@ -90,7 +109,7 @@ function useTarefa() {
       clearInterval(id);
     };
   }, []);
-  return t;
+  return { t, fixture };
 }
 
 export default function Home() {
@@ -269,7 +288,16 @@ export default function Home() {
   }
 
   const resumoNavegador = resumir(latencias);
-  const tarefa = useTarefa();
+  const { t: tarefa, fixture } = useTarefa();
+  // Fixture: a latência, a linha de situação e o erro também vêm dele; as ações não chamam nada (Falar sobe um agente pago).
+  useEffect(() => {
+    if (!fixture) return;
+    setLatencias(fixture.latencias);
+    setTurnos(fixture.turnos);
+    setStatus(fixture.status ?? "");
+    setErro(fixture.erro ?? "");
+  }, [fixture]);
+  const semAcao = () => {};
   const estadoCompra = tarefa?.compra.estado;
   const tocando = estadoCompra === "OFERTAS_COLETADAS" && estado === "parado";
   // Durante as ligações, a conversa mostrada é a do fornecedor da vez.
@@ -348,8 +376,8 @@ export default function Home() {
             status={status}
             erro={erro}
             tocando={tocando}
-            onIniciar={() => iniciar(tocando)}
-            onEncerrar={encerrar}
+            onIniciar={fixture ? semAcao : () => iniciar(tocando)}
+            onEncerrar={fixture ? semAcao : encerrar}
           />
           {ligacaoAtual ? (
             <ConversaAoVivo
@@ -384,13 +412,14 @@ export default function Home() {
             <CartaoCompra
               compra={tarefa.compra}
               pedidoCompleto={tarefa.completa}
-              onLigar={() => postar("/api/compra", { acao: "ligar" })}
-              onAprovar={(id) => postar("/api/compra", { acao: "aprovar", oferta_id: id })}
-              onCancelar={() => postar("/api/compra", { acao: "cancelar" })}
+              onLigar={fixture ? semAcao : () => postar("/api/compra", { acao: "ligar" })}
+              onAprovar={fixture ? semAcao : (id) => postar("/api/compra", { acao: "aprovar", oferta_id: id })}
+              onCancelar={fixture ? semAcao : () => postar("/api/compra", { acao: "cancelar" })}
             />
           )}
         </div>
       </div>
+      {AlternarVoz && <AlternarVoz />}
     </main>
   );
 }

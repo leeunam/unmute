@@ -32,6 +32,7 @@ import { DemoConversa } from "@/components/landing/demo-conversa";
 import { Grama } from "@/components/landing/grama";
 import { TresTempos } from "@/components/landing/tres-tempos";
 import { CAPACIDADES } from "@/lib/capacidades";
+import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
 
 type Icone = ComponentType<IconProps>;
@@ -209,7 +210,29 @@ const PASSOS: { titulo: string; texto: ReactNode; botoes: ReactNode }[] = [
   },
 ];
 
-export default function Landing() {
+type Busca = Promise<Record<string, string | string[] | undefined>>;
+
+// O toggle de dados de pior caso: só em desenvolvimento (em produção, nem entra no bundle).
+const AlternarLanding =
+  process.env.NODE_ENV !== "production" ? dynamic(() => import("@/components/dev/alternar-dados").then((m) => m.AlternarLanding)) : null;
+
+/**
+ * Em desenvolvimento, /?data=pior troca as constantes pelo fixture (lib/pior-caso/landing.ts). Em produção o bloco some:
+ * a página não lê a URL e continua estática.
+ */
+async function dadosDaLanding(searchParams: Busca) {
+  if (process.env.NODE_ENV !== "production") {
+    if ((await searchParams).data !== "pior") return null;
+    const f = await import("@/lib/pior-caso/landing");
+    return { capacidades: f.CAPACIDADES_PIOR, numeros: f.NUMEROS_PIOR, roteiro: f.ROTEIRO_PIOR };
+  }
+  return null;
+}
+
+export default async function Landing({ searchParams }: { searchParams: Busca }) {
+  const pior = await dadosDaLanding(searchParams);
+  const capacidades = pior?.capacidades ?? CAPACIDADES;
+  const numeros = pior?.numeros ?? NUMEROS;
   return (
     <main className={`${bebas.variable} tela overflow-x-clip bg-[#fbfcfa] text-tinta`}>
       {/* Topo: o painel escuro com o campo ao fundo, a frase, a demo a um clique e a conversa tocando. */}
@@ -276,7 +299,7 @@ export default function Landing() {
               <AvisoFone className="mt-4" />
             </div>
 
-            <DemoConversa />
+            <DemoConversa roteiro={pior?.roteiro} />
           </div>
           <Grama className="relative -mb-px text-broto/25" />
         </header>
@@ -389,7 +412,7 @@ export default function Landing() {
             Tudo aqui roda na demo hoje.
           </Titulo>
           <ul className="mt-12 grid border-t border-border sm:grid-cols-2 lg:grid-cols-3">
-            {CAPACIDADES.map((c) => {
+            {capacidades.map((c) => {
               const I = ICONE_CAPACIDADE[c.id] ?? Plant;
               return (
                 <li key={c.id} className="flex flex-col border-b border-border py-8 sm:px-6 sm:odd:pl-0 lg:px-8 lg:odd:pl-8 lg:[&:nth-child(3n+1)]:pl-0 lg:[&:nth-child(3n)]:pr-0">
@@ -420,7 +443,7 @@ export default function Landing() {
             O que a gente mediu.
           </Titulo>
           <dl className="mt-12 grid grid-cols-2 gap-y-10 border-t border-border pt-10 lg:grid-cols-4">
-            {NUMEROS.map((n) => (
+            {numeros.map((n) => (
               <div key={n.valor} className="pr-4">
                 <dt className="sr-only">{n.rotulo}</dt>
                 <dd className="m-0">
@@ -469,6 +492,7 @@ export default function Landing() {
           <Grama className="-mb-px text-tinta/60" />
         </div>
       </footer>
+      {AlternarLanding && <AlternarLanding />}
     </main>
   );
 }
