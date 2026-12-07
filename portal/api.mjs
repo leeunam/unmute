@@ -10,6 +10,13 @@ const txt = (val, max = 100, min = 1) => {
     fail("Confira os campos e os limites de tamanho.");
   return val.trim();
 };
+// Unidade da cotação feita no painel (a da voz vem da fala). Sem unidade, litros, como era antes.
+const UNIDADES = ["litros", "sacos", "toneladas"];
+const unidadeOk = (u) => {
+  if (u === undefined || u === null || u === "") return "litros";
+  if (!UNIDADES.includes(u)) fail("Escolha a unidade: litros, sacos ou toneladas.");
+  return u;
+};
 const integer = (n, max) => {
   if (!Number.isSafeInteger(n) || n < 1 || n > max) fail("Informe um valor positivo dentro do limite.");
   return n;
@@ -301,10 +308,11 @@ export async function handle(req) {
       role(u, "produtor");
       const id = Number(
         run(
-          "INSERT INTO pedido(dono,produto,quant,cidade,uf,prazo,teto,criado)VALUES(?,?,?,?,?,?,?,?)",
+          "INSERT INTO pedido(dono,produto,quant,unidade,cidade,uf,prazo,teto,criado)VALUES(?,?,?,?,?,?,?,?,?)",
           u.id,
           txt(b.produto, 70),
           integer(b.quant, 10000000),
+          unidadeOk(b.unidade),
           txt(b.cidade, 70),
           ufOk(b.uf),
           iso(b.prazo),

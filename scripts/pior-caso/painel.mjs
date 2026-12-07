@@ -207,7 +207,7 @@ async function produtorPior() {
 
   // Cotações do painel: uma com 12 propostas, uma sem nenhuma. Pela API, com os limites dela.
   await api(p, { acao: "pedido", produto: "Diesel S10", quant: 2000, cidade: "Sorriso", uf: "MT", prazo: data(3), teto: 1500000 });
-  const { id: muitas } = await api(p, { acao: "pedido", produto: PRODUTO_PAINEL, quant: 1250, cidade: "Vila Bela da Santíssima Trindade", uf: "MT", prazo: data(12), teto: 123456789 });
+  const { id: muitas } = await api(p, { acao: "pedido", produto: PRODUTO_PAINEL, quant: 1250, unidade: "toneladas", cidade: "Vila Bela da Santíssima Trindade", uf: "MT", prazo: data(12), teto: 123456789 });
   const pagamentos = [
     "à vista no pix",
     "boleto 30/60/90 dias, entrada de 20% no pix e o resto no cartão BNDES, sujeito à análise de crédito", // 100

@@ -163,6 +163,8 @@ await test("cotação digitada, validação de data e total em centavos", async 
   assert.equal((await call({ ...b, prazo: "2027-02-31" }, member)).s, 400);
   assert.equal((await call(b, member)).s, 200);
   assert.equal((await call(null, member)).b.pedidos[0].teto, 1400000);
+  assert.equal((await call(null, member)).b.pedidos[0].unidade, "litros", "sem unidade, litros");
+  assert.equal((await call({ ...b, unidade: "galões" }, member)).s, 400);
 });
 await test("persistência e sessão sobrevivem em outro processo", () => {
   const cmd = `import {handle} from './portal/api.mjs';const r=await handle(new Request('http://local/api/campo',{headers:{cookie:process.env.TEST_COOKIE}})); if((await r.json()).pedidos[0].teto!==1400000)process.exit(2); const fs=await import('node:fs');fs.writeFileSync(process.env.TEST_MARK,'ok')`;
@@ -172,6 +174,12 @@ await test("persistência e sessão sobrevivem em outro processo", () => {
   });
   assert.equal(r.status, 0);
   assert.ok(existsSync(join(dir, "verificado")));
+});
+await test("a cotação do painel grava a unidade (litros, sacos ou toneladas)", async () => {
+  const r = await call({ acao: "pedido", produto: "Adubo NPK 04-14-08", quant: 30, unidade: "toneladas", cidade: "Sorriso", uf: "MT", prazo: "2027-03-20", teto: 9000000 }, member);
+  assert.equal(r.s, 200);
+  const p = (await call(null, member)).b.pedidos.find((x) => x.id === r.b.id);
+  assert.equal(p.unidade, "toneladas");
 });
 await test("CSV aceita UF minúscula e o erro aponta o registro", async () => {
   const ok = await call(

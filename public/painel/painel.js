@@ -191,7 +191,7 @@ const pedidoRow = (x) =>
     "<div>",
     `<h3>${esc(x.produto)}</h3>`,
     porVoz(x) ? `<div class="bar tags">${seloVoz()}${estadoPill(x)}</div>` : "",
-    `<small>${x.quant.toLocaleString("pt-BR")} ${porVoz(x) ? esc(unidade(x)) : "L"} · ${esc(x.cidade)}/${esc(x.uf)} · até ${dt(x.prazo)}</small>`,
+    `<small>${x.quant.toLocaleString("pt-BR")} ${/^litros?$/i.test(unidade(x)) ? "L" : esc(unidade(x))} · ${esc(x.cidade)}/${esc(x.uf)} · até ${dt(x.prazo)}</small>`,
     "</div>",
     btn(
       porVoz(x) ? (aberta(x) ? "Acompanhar" : "Ver cotação") : x.aprovada ? "Ver aprovada" : "Abrir cotação",
@@ -355,7 +355,8 @@ function newOrder() {
   const campos = html(
     field("Produto", "produto", 'maxlength="70"', "Diesel S10"),
     '<div class="grid">',
-    field("Quantidade em litros", "quant", 'min="1" max="10000000" step="1"', "", "number"),
+    field("Quantidade", "quant", 'min="1" max="10000000" step="1"', "", "number"),
+    `<label>Unidade<select name="unidade">${["litros", "sacos", "toneladas"].map((u) => `<option>${u}</option>`).join("")}</select></label>`,
     field("Teto total com frete (R$)", "teto", 'min="0.01" step=".01"', "", "number"),
     city(),
     uf(),
@@ -365,7 +366,7 @@ function newOrder() {
   return html(
     '<article class="card">',
     '<p class="kicker">Compras</p>',
-    "<h2>Nova cotação de diesel</h2>",
+    "<h2>Nova cotação</h2>",
     "<p>Ao salvar, o painel procura potenciais fornecedores na região.</p>",
     form("pedido", campos, "Salvar e buscar fornecedores"),
     "</article>",
@@ -546,7 +547,7 @@ function order() {
     '<article class="card">',
     `<p class="kicker">Cotação #${p.id}</p>`,
     `<h2>${esc(p.produto)}</h2>`,
-    `<p>${p.quant.toLocaleString("pt-BR")} litros · ${esc(p.cidade)}/${esc(p.uf)}<br>`,
+    `<p>${p.quant.toLocaleString("pt-BR")} ${esc(unidade(p))} · ${esc(p.cidade)}/${esc(p.uf)}<br>`,
     `Entrega até ${dt(p.prazo)} · Teto de ${money(p.teto)}</p>`,
     '<h3 class="sep">Propostas recebidas</h3>',
     p.ofertas.map((o) => ofertaRow(p, o, best)).join("") ||
