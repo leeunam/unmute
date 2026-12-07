@@ -961,11 +961,25 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-act]");
   if (t) work(t, () => act(t));
 });
-document.addEventListener("input", (e) => {
-  const i = e.target.closest?.("[data-filtro]");
-  if (!i) return;
+// Acento com tecla morta (Mac) e teclado do celular (o Gboard compõe a palavra inteira): redesenhar no meio da
+// composição troca o campo e solta o acento sozinho ("irm~ãos"). A busca espera a composição terminar.
+let compondo = false;
+const buscar = (i) => {
   filtros[i.dataset.filtro] = { q: i.value, n: POR_PAGINA };
   draw();
+};
+document.addEventListener("compositionstart", (e) => {
+  if (e.target.closest?.("[data-filtro]")) compondo = true;
+});
+document.addEventListener("compositionend", (e) => {
+  const i = e.target.closest?.("[data-filtro]");
+  if (!i) return;
+  compondo = false;
+  buscar(i);
+});
+document.addEventListener("input", (e) => {
+  const i = e.target.closest?.("[data-filtro]");
+  if (i && !e.isComposing && !compondo) buscar(i);
 });
 document.addEventListener("submit", (e) => {
   const f = e.target;
@@ -976,7 +990,7 @@ document.addEventListener("submit", (e) => {
 // Enquanto a voz liga, o painel consulta a cada 2 s e só redesenha quando algo mudou. Não redesenha com
 // diálogo aberto, numa tela com formulário ou com outra ação em curso.
 setInterval(async () => {
-  if (busy || document.hidden || !st.usuario?.demo || document.querySelector("dialog[open]")) return;
+  if (busy || compondo || document.hidden || !st.usuario?.demo || document.querySelector("dialog[open]")) return;
   const p = tab === "order" && st.pedidos?.find((x) => x.id === active);
   if (tab !== "inicio" && !(p && porVoz(p))) return;
   try {
