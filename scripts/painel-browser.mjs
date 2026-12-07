@@ -52,7 +52,7 @@ try {
     await page.waitForFunction(() => document.querySelector("#notice").textContent.includes("salvo"));
     await click("[data-tab=contatos]");
     await page.waitForFunction(() =>
-      document.querySelector("#content").textContent.includes("TRR Rio Bonito"),
+      document.querySelector("#content").textContent.includes("Revenda Exemplo Norte (fictícia)"),
     );
     await click("[data-act=trocar]");
     await page.waitForFunction(() => document.querySelector("h1")?.textContent === "Minha cooperativa");

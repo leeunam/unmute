@@ -1,16 +1,17 @@
-// Contatos institucionais conferidos em 06/12/2026. Não implicam parceria nem autorização para ligar.
+// Diretório de exemplo: empresas FICTÍCIAS, só para a demonstração. O repositório é público, então
+// nada de empresa, telefone ou pessoa real aqui. Uma lista real precisa de autorização de cada empresa.
 const catalogo = [
   {
-    nome: "TRR Rio Bonito",
+    nome: "Revenda Exemplo Norte (fictícia)",
     cidades: ["Sorriso", "Rondonópolis", "Nova Ubiratã", "Porto dos Gaúchos"],
-    fonte: "https://linktr.ee/trrriobonito",
-    contato: "Canal de vendas no site",
+    fonte: "https://example.com/revenda-exemplo-norte",
+    contato: "Contato fictício",
   },
   {
-    nome: "Ecodiesel TRR",
+    nome: "Distribuidora Exemplo Sul (fictícia)",
     cidades: ["Lucas do Rio Verde", "Rondonópolis", "Campo Verde", "Matupá", "Barra do Garças"],
-    fonte: "https://www.ecodieseltrr.com.br/fale-conosco/",
-    contato: "(65) 3549-1777",
+    fonte: "https://example.com/distribuidora-exemplo-sul",
+    contato: "Contato fictício",
   },
 ];
 export const norm = (s) =>
@@ -24,9 +25,15 @@ export async function buscar(cidade, uf, produto, key = process.env.BRAVE_SEARCH
     uf === "MT" && /diesel/.test(norm(produto))
       ? catalogo
           .filter((x) => x.cidades.some((c) => norm(c) === norm(cidade)))
-          .map(({ nome, fonte, contato }) => ({ nome, fonte, contato, cidade, origem: "Diretório regional" }))
+          .map(({ nome, fonte, contato }) => ({
+            nome,
+            fonte,
+            contato,
+            cidade,
+            origem: "Diretório de exemplo (fictício)",
+          }))
       : [];
-  let modo = "Diretório regional consultado. A busca na web está desativada.";
+  let modo = "Diretório de exemplo consultado: as empresas são fictícias. A busca na web está desativada.";
   const lista = [...locais];
   if (key) {
     try {
@@ -55,9 +62,9 @@ export async function buscar(cidade, uf, produto, key = process.env.BRAVE_SEARCH
           origem: "Resultado web a verificar",
         });
       }
-      modo = "Busca na web e no diretório regional concluída.";
+      modo = "Busca na web e no diretório de exemplo concluída.";
     } catch {
-      modo = "Web indisponível. Exibindo apenas o diretório regional.";
+      modo = "Web indisponível. Exibindo apenas o diretório de exemplo.";
     }
   }
   return { modo, lista };
