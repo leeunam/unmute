@@ -786,8 +786,8 @@
   .caminho {
     --caminho-atraso: 0ms;
   }
-  /* Lado a lado, os três entram juntos na tela: uma onda curta da esquerda para a direita. */
-  @media (min-width: 768px) {
+  /* Lado a lado (a partir de 1024 px), os três entram juntos na tela: uma onda curta da esquerda para a direita. */
+  @media (min-width: 1024px) {
     .caminho:nth-child(2) {
       --caminho-atraso: 90ms;
     }

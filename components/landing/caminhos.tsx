@@ -270,7 +270,7 @@ function Cartao({ c }: { c: (typeof CAMINHOS)[number] }) {
 
 export function Caminhos() {
   return (
-    <ul className="mt-4 grid gap-3 md:grid-cols-3">
+    <ul className="mt-4 grid gap-3 lg:grid-cols-3">
       {CAMINHOS.map((c) => (
         <Cartao key={c.id} c={c} />
       ))}
