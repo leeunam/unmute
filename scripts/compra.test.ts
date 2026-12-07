@@ -1,6 +1,9 @@
 // Comparação, frase da recomendação e máquina de estados da compra, sem LLM (não gasta crédito).
 // Uso: npx --yes tsx --test scripts/compra.test.ts
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
   aprovarOferta,
@@ -17,6 +20,9 @@ import {
 } from "../lib/compra";
 import { finalizar, ligacao, type Oferta } from "../lib/negociacao";
 import { resetar } from "../lib/tarefa";
+
+// O estado da compra mora no SQLite do painel: aqui, num arquivo temporário (aberto só na 1ª consulta).
+process.env.CAMPO_DB ??= join(mkdtempSync(join(tmpdir(), "desenrola-compra-")), "campo.sqlite");
 
 // Sábado, 21/11/2026. O pedido é "até quinta" = 26/11.
 const HOJE = new Date("2026-11-21T12:00:00Z");

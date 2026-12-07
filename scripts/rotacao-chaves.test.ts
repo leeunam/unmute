@@ -1,11 +1,17 @@
 // Rodízio das chaves da feita.ai (lib/feita.ts), sem LLM: o fetch é falso e responde pelo Authorization.
 // Uso: npx --yes tsx --test scripts/rotacao-chaves.test.ts
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { feitaChaves, PROBLEMA_TECNICO, zerarChavesFora } from "../lib/feita";
 import { resetarCompra } from "../lib/compra";
 import { resetar } from "../lib/tarefa";
 import { POST } from "../app/api/llm/chat/completions/route";
+
+// resetarCompra() abre o SQLite do painel (onde mora a compra): aqui, num arquivo temporário.
+process.env.CAMPO_DB ??= join(mkdtempSync(join(tmpdir(), "desenrola-chaves-")), "campo.sqlite");
 
 const fetchOriginal = globalThis.fetch;
 type Chamada = { chave: string; modelo: string };

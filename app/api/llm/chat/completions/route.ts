@@ -5,7 +5,7 @@
 import { isStepCount, streamText, tool } from "ai";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { compra, iniciarLigacoes } from "@/lib/compra";
+import { compra, iniciarLigacoes, pedidoDaTarefa } from "@/lib/compra";
 import { comReserva, feita, feitaModelId, feitaModeloReserva, feitaReasoning, PROBLEMA_TECNICO } from "@/lib/feita";
 import { FALHA, sanear, SEM_FALA, type MensagemOpenAI } from "@/lib/historico";
 import {
@@ -31,7 +31,12 @@ const criarTarefa = tool({
   description:
     "Anota ou atualiza o pedido de compra do produtor. Mande só os campos que ele disse agora. O sistema diz o que falta ou devolve a confirmação pronta.",
   inputSchema: criarTarefaSchema,
-  execute: async (entrada) => aplicarCriarTarefa(entrada),
+  // Tarefa completa (ou corrigida depois de completa): vira a cotação do painel na hora.
+  execute: async (entrada) => {
+    const r = aplicarCriarTarefa(entrada);
+    if (r.ok) pedidoDaTarefa(); // não lança: se o banco falhar, registra no log e a conversa segue
+    return r;
+  },
 });
 
 // Tarefa completa e o produtor disse "pode": o código começa a compra e fala a resposta.
@@ -40,9 +45,10 @@ const ligarFornecedores = tool({
   inputSchema: z.object({}),
   execute: async () => {
     const r = iniciarLigacoes();
-    return r.ok
-      ? { ok: true, fala: "Beleza! Vou ligar pros fornecedores e já volto com a melhor proposta." }
-      : { ok: false, fala: "Já estou cuidando das ligações. Assim que tiver as propostas eu volto." };
+    if (r.ok) return { ok: true, fala: "Beleza! Vou ligar pros fornecedores e já volto com a melhor proposta." };
+    // Falha ao gravar a compra (ex.: disco cheio): nada tocou; o produtor pode pedir de novo.
+    if ("falha" in r) return { ok: false, fala: "Tive um problema técnico pra começar as ligações. Pode pedir de novo?" };
+    return { ok: false, fala: "Já estou cuidando das ligações. Assim que tiver as propostas eu volto." };
   },
 });
 

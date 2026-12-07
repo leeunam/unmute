@@ -98,6 +98,40 @@ do servidor imprime as linhas `[latencia-navegador]` e `[latencia-agora]`.
 Estados da compra (`lib/compra.ts`): `CRIADA → LIGANDO_A → LIGANDO_B → OFERTAS_COLETADAS → AGUARDANDO_APROVACAO →
 FECHADA | CANCELADA`. `OFERTAS_COLETADAS` é a tela do produtor tocando; `AGUARDANDO_APROVACAO` começa quando ele atende.
 
+### A compra por voz no painel
+
+O estado da compra mora no SQLite do painel (`portal/voz.mjs`), não em memória. A voz compra para um produtor de
+demonstração fixo ("Fazenda Ipê", da "Cooperativa Horizonte", `org.demo = 2`, que a limpeza das demonstrações não apaga):
+
+- **Tarefa completa** → um `pedido` com `origem = 'voz'`. Corrigir a tarefa antes das ligações muda o mesmo pedido.
+- **Cada ligação** → uma `oferta` desse pedido, gravada desde o primeiro toque e atualizada a cada `registrar_oferta`
+  (preço por unidade, total com frete, prazo, frete, pagamento, `dentro_teto`, status da ligação). Quem grava é
+  `avancar()`, que já roda no fim de cada turno do negociador e a cada consulta dos celulares, só quando algo mudou.
+- **Comparação** → as marcas (`recomendada`, `fora_do_prazo`, `acima_do_teto`, `sem_oferta`) e o motivo em cada oferta,
+  e a frase da recomendação no pedido.
+- **"Fecha" por voz ou Aprovar no painel** → os dois passam por `fecharPedidoVoz()`: só com a compra esperando decisão
+  e uma proposta completa que a comparação não descartou. A voz lê o mesmo pedido, então vê o fechamento do painel.
+
+**Falha de gravação** (disco cheio, banco travado) não derruba a conversa: `semQuebrar()` registra
+`[compra] falha ao gravar no SQLite (...)` no log e segue. A ligação continua em memória e a tela de voz mostra a
+oferta; a proposta grava na próxima consulta. A mudança de estado grava antes de mexer na memória: se falhar, B ainda
+não toca e a próxima consulta tenta de novo. Começar as ligações e o "fecha" respondem com uma fala de problema técnico.
+
+Em memória fica só a ligação em andamento (conversa, táticas), que não sobrevive a um restart de qualquer jeito: o
+agente da Agora cai junto. Depois de um restart, a compra que esperava o "fecha" há menos de 30 minutos é retomada
+(a volta ao produtor só precisa da comparação e da frase, que estão no banco). As outras compras por voz abertas não têm
+como seguir e ficam `CANCELADA` no painel. Uma sessão de voz nova também cancela as compras que ficaram no meio.
+
+No painel, a sala da voz abre em `/painel?voz` (o link da tela de voz) ou pelo botão **Acompanhar a compra por voz**.
+Ela é pública e permanente, então só aceita acompanhar, aprovar, trocar de perfil e sair: cadastro de cooperado,
+contato, cotação manual e proposta manual são recusados (403). Quem grava ali é só o fluxo de voz.
+O painel consulta a cada 2 s enquanto mostra a lista ou uma cotação por voz e só redesenha quando algo mudou. A
+cooperativa vê a última cotação de cada cooperado, com produto e situação; teto e propostas ficam com o produtor.
+Bancos antigos ganham as colunas novas uma vez, ao abrir (`migrar()` em `portal/store.mjs`).
+
+`npx --yes tsx --test scripts/voz-painel.test.ts` testa, sem LLM: a tarefa completa cria o pedido, a oferta cria a
+proposta, o "fecha" e o Aprovar fecham o pedido, o estado sobrevive a reabrir o banco e a migração do banco antigo.
+
 A demo inteira por voz, sem ninguém falando: `./scripts/demo-voz.sh https://<túnel>` gera 4 WAVs
 (`scripts/audio-demo.sh`), abre 4 Chromes headless (produtor, A, B e a volta ao produtor), cada um atende quando a
 sua tela toca, e no fim imprime os estados, as ofertas e os agentes de pé.
@@ -157,6 +191,7 @@ servidor Next.js ◀──(túnel cloudflared)──── POST /api/llm/chat/co
 - `lib/compra.ts`: a máquina de estados da compra, a comparação sem LLM, a frase da recomendação e as tools
   `aprovar_oferta`/`cancelar_tarefa`. `avancar()` é idempotente e roda a cada consulta das telas: quando a ligação da
   vez termina, faz a próxima tocar.
+- `portal/voz.mjs`: o pedido e as propostas da voz no SQLite do painel, e a regra única do fechamento.
 - `app/api/compra`: os botões de reserva (ligar, aprovar, cancelar) e o "atender" em texto.
 - `app/api/aprovacao/chat/completions`: o LLM da volta ao produtor. Tools `aprovar_oferta(oferta_id)` e
   `cancelar_tarefa()`. O código só aprova se a última fala do produtor tem uma palavra de aprovação, usa o fornecedor

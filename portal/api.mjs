@@ -1,5 +1,6 @@
 import { all, one, run, tx, token, hash, password, matches, criarOrg } from "./store.mjs";
 import { buscar } from "./busca.mjs";
+import { contaVoz, fecharPedidoVoz } from "./voz.mjs";
 const day = 86400000;
 const fail = (message, status = 400) => {
   throw Object.assign(new Error(message), { status });
@@ -58,22 +59,26 @@ function sessao(id, old) {
   return s;
 }
 const overview = (u) => ({
-  usuario: { nome: u.nome, papel: u.papel, org: u.orgnome, demo: !!u.demo },
+  usuario: { nome: u.nome, papel: u.papel, org: u.orgnome, demo: !!u.demo, voz: u.demo === 2 },
   contatos: all("SELECT id,tipo,nome,cidade,uf,canal,fonte FROM contato WHERE dono=? ORDER BY nome", u.id),
   cooperados:
     u.papel === "cooperativa"
       ? all(
-          "SELECT c.id,c.nome,c.email,(c.senha IS NOT NULL OR (?=1 AND c.email IS NULL)) AS ativo,count(p.id) AS pedidos FROM conta c LEFT JOIN pedido p ON p.dono=c.id WHERE c.org=? AND c.papel='produtor' GROUP BY c.id ORDER BY c.nome",
+          // A última cotação de cada cooperado aparece com produto e situação; teto e propostas ficam com o produtor.
+          "SELECT c.id,c.nome,c.email,(c.senha IS NOT NULL OR (?>=1 AND c.email IS NULL)) AS ativo,count(p.id) AS pedidos,(SELECT json_object('produto',u.produto,'origem',u.origem,'estado',u.estado,'aprovada',u.aprovada) FROM pedido u WHERE u.dono=c.id ORDER BY u.id DESC LIMIT 1) AS ultimo FROM conta c LEFT JOIN pedido p ON p.dono=c.id WHERE c.org=? AND c.papel='produtor' GROUP BY c.id ORDER BY c.nome",
           u.demo,
           u.org,
-        )
+        ).map((c) => ({ ...c, ultimo: c.ultimo ? JSON.parse(c.ultimo) : null }))
       : [],
   pedidos:
     u.papel === "produtor"
       ? all("SELECT * FROM pedido WHERE dono=? ORDER BY id DESC", u.id).map((p) => ({
           ...p,
           ofertas: all(
-            "SELECT o.*,c.nome FROM oferta o JOIN contato c ON c.id=o.contato WHERE o.pedido=? ORDER BY o.total,o.entrega,o.id",
+            // Na cotação por voz, as propostas ficam na ordem das ligações (A, depois B), lado a lado.
+            p.origem === "voz"
+              ? "SELECT o.*,c.nome FROM oferta o JOIN contato c ON c.id=o.contato WHERE o.pedido=? ORDER BY o.id"
+              : "SELECT o.*,c.nome FROM oferta o JOIN contato c ON c.id=o.contato WHERE o.pedido=? ORDER BY o.total,o.entrega,o.id",
             p.id,
           ),
         }))
@@ -128,6 +133,11 @@ export async function handle(req) {
     if (ac === "demo") {
       if (process.env.CAMPO_DEMO === "0") fail("Demonstração desativada.", 403);
       limit("demo", 30);
+      // A sala da voz: a cooperativa e o produtor fixos para quem a compra por voz é feita (portal/voz.mjs).
+      if (b.voz === true) {
+        setCookie(sessao(contaVoz(b.papel === "cooperativa" ? "cooperativa" : "produtor"), old));
+        return reply({ ok: true });
+      }
       run("DELETE FROM org WHERE demo=1 AND criada<?", Date.now() - 2 * day);
       const coop = criarOrg("Cooperativa Horizonte", null, null, 1),
         prod = one(
@@ -160,6 +170,10 @@ export async function handle(req) {
       return reply({ ok: true });
     }
     if (!u) fail("Entre para continuar.", 401);
+    // A sala da voz (demo=2) é pública e permanente: lá só se acompanha a compra por voz e se aprova. Quem grava
+    // pedido e propostas é o fluxo de voz (portal/voz.mjs), nunca uma ação do painel.
+    if (u.demo === 2 && !["sair", "trocar", "aprovar", "buscar"].includes(ac))
+      fail("A sala da voz só acompanha a compra por voz. Para cadastrar, use a demonstração de produtor.", 403);
     if (ac === "sair") {
       run("DELETE FROM sessao WHERE chave=?", old);
       setCookie("", 0);
@@ -301,6 +315,13 @@ export async function handle(req) {
       const p = one("SELECT * FROM pedido WHERE id=? AND dono=?", integer(b.id, 1e10), u.id);
       if (!p) fail("Cotação não encontrada.", 404);
       if (p.aprovada) fail("Esta cotação já foi aprovada.", 409);
+      if (p.origem === "voz") {
+        // As propostas da voz vêm das ligações; aprovar passa pela mesma regra do "fecha" por voz.
+        if (ac === "oferta") fail("Nesta cotação por voz, as propostas chegam pelas ligações.");
+        const r = fecharPedidoVoz(p.id, integer(b.oferta, 1e10));
+        if (!r.ok) fail(r.erro, 409);
+        return reply({ ok: true });
+      }
       if (ac === "oferta") {
         const c = one(
           "SELECT id FROM contato WHERE id=? AND dono=? AND tipo='fornecedor'",
@@ -319,7 +340,8 @@ export async function handle(req) {
         return reply({ ok: true });
       }
       const o = one("SELECT * FROM oferta WHERE id=? AND pedido=?", integer(b.oferta, 1e10), p.id);
-      if (!o || o.total > p.teto || o.entrega > p.prazo) fail("Proposta fora do teto ou prazo.");
+      if (!o || o.total === null || o.entrega === null || o.total > p.teto || o.entrega > p.prazo)
+        fail("Proposta fora do teto ou prazo.");
       run("UPDATE pedido SET aprovada=? WHERE id=?", o.id, p.id);
       return reply({ ok: true });
     }

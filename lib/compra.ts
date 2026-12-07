@@ -6,9 +6,27 @@
 // OFERTAS_COLETADAS: a comparação está pronta e a tela do produtor toca.
 // AGUARDANDO_APROVACAO: o produtor atendeu e ouviu a recomendação.
 // avancar() é idempotente e roda a cada consulta das telas e no fim de cada turno do negociador.
+//
+// O estado da compra mora no SQLite do painel (portal/voz.mjs): é a mesma cotação que o /painel mostra, e o
+// "fecha" por voz e o botão Aprovar gravam a mesma linha. A ligação em andamento (conversa, táticas) continua em
+// memória: ela não sobrevive a um restart de qualquer jeito, porque o agente da Agora cai junto.
+import {
+  abrirPedidoVoz,
+  corrigirPedidoVoz,
+  fecharPedidoVoz,
+  gravarComparacaoVoz,
+  gravarPropostaVoz,
+  interromperPedidosVoz,
+  mudarEstadoVoz,
+  pedidoVoz,
+  retomarPedidoVoz,
+  type PedidoVozRow,
+  type PropostaVoz,
+  type TarefaVoz,
+} from "../portal/voz.mjs";
 import { FORNECEDORES } from "./fornecedores";
 import { ligacao, novaLigacao, reaisFalado, resetarLigacoes, visaoProdutor, type Ligacao, type Oferta } from "./negociacao";
-import { porExtenso } from "./tarefa";
+import { estado as estadoTarefa, porExtenso } from "./tarefa";
 
 export type EstadoCompra =
   | "CRIADA"
@@ -40,26 +58,138 @@ export type EntradaComparacao = {
   status: string;
 };
 
+type Marco = { estado: EstadoCompra; em: number };
 type Compra = {
+  pedido?: number; // id do pedido no SQLite do painel
   estado: EstadoCompra;
-  historico: { estado: EstadoCompra; em: number }[];
+  historico: Marco[];
   comparacao?: Comparacao;
   frase?: string;
   fechada_com?: string;
 };
 
-const g = globalThis as unknown as { __compra?: Compra };
-export function compra(): Compra {
-  return (g.__compra ??= { estado: "CRIADA", historico: [{ estado: "CRIADA", em: Date.now() }] });
+// Em memória fica só qual pedido é o desta sessão de voz (e o estado antes de existir pedido).
+// `gravado`: a última proposta escrita de cada ligação, para não regravar a cada consulta.
+type Sessao = { pedido?: number; antes: Marco[]; gravado: Record<string, string> };
+const g = globalThis as unknown as { __compra?: Sessao };
+const nova = (pedido?: number): Sessao => ({ pedido, antes: [{ estado: "CRIADA", em: Date.now() }], gravado: {} });
+// Primeira consulta depois de um restart: retoma a compra que esperava o "fecha" há pouco, se houver.
+const sessao = () => (g.__compra ??= nova(semQuebrar("retomar a compra", retomarPedidoVoz)));
+
+/**
+ * O disco da VPS pode encher (SQLITE_FULL) ou o banco pode estar travado: uma gravação que falha vira log, e a
+ * conversa segue. Quem chama faz a gravação ANTES de mudar a memória, para a próxima tentativa refazer o passo
+ * sem estragar uma ligação em andamento.
+ */
+export function semQuebrar<T>(onde: string, f: () => T): T | undefined {
+  try {
+    return f();
+  } catch (e) {
+    falhaAoGravar(onde, e);
+    return undefined;
+  }
 }
+const falhaAoGravar = (onde: string, e: unknown) =>
+  console.error(`[compra] falha ao gravar no SQLite (${onde}): ${e instanceof Error ? e.message : String(e)}`);
+
+const idDoNome = (nome: string) => FORNECEDORES.find((f) => f.nome === nome)?.id ?? nome;
+const reais = (c: number | null) => (c === null ? undefined : c / 100);
+
+/** A linha do SQLite no formato que a voz usa. */
+function daLinha(p: PedidoVozRow): Compra {
+  const comparadas = p.ofertas.filter((o) => o.marcas !== null);
+  const avaliadas: Avaliada[] = comparadas.map((o) => ({
+    id: idDoNome(o.nome),
+    nome: o.nome,
+    total: reais(o.total),
+    prazo: o.entrega ?? undefined,
+    marcas: (o.marcas ?? "").split(",").filter(Boolean) as Marca[],
+    motivo: o.motivo ?? undefined,
+  }));
+  const fechada = p.ofertas.find((o) => o.id === p.aprovada);
+  return {
+    pedido: p.id,
+    estado: p.estado as EstadoCompra,
+    historico: JSON.parse(p.historico ?? "[]"),
+    comparacao: comparadas.length
+      ? { recomendada: avaliadas.find((a) => a.marcas.includes("recomendada"))?.id, avaliadas }
+      : undefined,
+    frase: p.frase ?? undefined,
+    fechada_com: fechada ? idDoNome(fechada.nome) : undefined,
+  };
+}
+
+export function compra(): Compra {
+  const s = sessao();
+  const p = s.pedido !== undefined ? pedidoVoz(s.pedido) : undefined;
+  if (p) return daLinha(p);
+  return { estado: s.antes.at(-1)!.estado, historico: s.antes };
+}
+
+/** Sessão de voz nova: as compras anteriores ficam no painel (canceladas, se ficaram no meio). */
 export function resetarCompra() {
-  g.__compra = undefined;
+  sessao();
+  semQuebrar("interromper as compras anteriores", () => interromperPedidosVoz());
+  g.__compra = nova();
   resetarLigacoes();
 }
 function mudar(estado: EstadoCompra) {
-  const c = compra();
-  c.estado = estado;
-  c.historico.push({ estado, em: Date.now() });
+  const s = sessao();
+  if (s.pedido !== undefined) mudarEstadoVoz(s.pedido, estado);
+  else s.antes.push({ estado, em: Date.now() });
+}
+
+function abrirOuCorrigir(t: TarefaVoz) {
+  const s = sessao();
+  if (s.pedido === undefined) s.pedido = abrirPedidoVoz(t);
+  else corrigirPedidoVoz(s.pedido, t);
+  return s.pedido;
+}
+
+/**
+ * A tarefa de voz ficou completa: vira (ou corrige) o pedido no painel. Idempotente.
+ * Quem decide que está completa é lib/tarefa.ts; aqui só se copia.
+ */
+export function pedidoDaTarefa() {
+  const t = estadoTarefa();
+  if (!t.completa) return undefined;
+  const x = t.tarefa;
+  // Falhou: a conversa segue, e iniciarLigacoes() tenta de novo antes de ligar.
+  return semQuebrar("pedido da tarefa", () => abrirOuCorrigir({ produto: x.produto!, quantidade: x.quantidade!, unidade: x.unidade!, prazo: x.prazo_entrega!, teto: x.teto_total! }));
+}
+
+/** O que o painel mostra de cada ligação: a oferta até aqui, com a marca de dentro ou acima do teto. */
+function proposta(l: Ligacao): PropostaVoz {
+  const o = l.oferta;
+  const frete = o.frete ?? (o.frete_valor === undefined ? undefined : o.frete_valor === 0 ? "por conta do fornecedor" : `R$ ${o.frete_valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`);
+  return {
+    total: o.total_com_frete,
+    entrega: o.prazo_entrega,
+    pagamento: o.pagamento,
+    unitario: o.preco_unitario,
+    frete,
+    dentro_teto: visaoProdutor(l).dentro_do_teto,
+    status: l.status,
+    motivo: l.indisponivel?.motivo,
+  };
+}
+
+/** Grava no painel as ligações que mudaram desde a última vez (registrar_oferta, atendeu, encerrou). */
+export function gravarLigacoes() {
+  const s = sessao();
+  if (s.pedido === undefined) return;
+  for (const f of FORNECEDORES) {
+    const l = ligacao(f.id);
+    if (!l) continue;
+    const p = proposta(l);
+    const json = JSON.stringify(p);
+    if (s.gravado[f.id] === json) continue;
+    // Se falhar, não marca como gravada: a próxima consulta tenta de novo, e a ligação segue em memória.
+    semQuebrar(`proposta de ${f.id}`, () => {
+      gravarPropostaVoz(s.pedido!, f.nome, p);
+      s.gravado[f.id] = json;
+    });
+  }
 }
 
 const letra = (id: string) => id.toUpperCase();
@@ -144,36 +274,62 @@ const terminou = (l?: Ligacao) => !!l && (l.status === "encerrada" || l.status =
 export function iniciarLigacoes() {
   const c = compra();
   if (c.estado !== "CRIADA") return { ok: false, erro: `A compra já está em ${c.estado}.` };
-  novaLigacao(FORNECEDORES[0].id, "tocando");
-  mudar(ligandoPara(FORNECEDORES[0].id));
+  pedidoDaTarefa();
+  const l = novaLigacao(FORNECEDORES[0].id, "tocando");
+  try {
+    // Pelo botão de reserva, sem tarefa completa, a ligação usa o pedido de exemplo: ele também vira cotação.
+    const p = l.pedido;
+    if (sessao().pedido === undefined)
+      abrirOuCorrigir({ produto: p.produto, quantidade: p.quantidade, unidade: p.unidade, prazo: p.prazo_entrega, teto: l.privado.teto_total });
+    mudar(ligandoPara(FORNECEDORES[0].id));
+  } catch (e) {
+    // Sem o estado gravado, a compra não anda: A não toca, e o produtor pode pedir de novo.
+    resetarLigacoes();
+    falhaAoGravar("começar as ligações", e);
+    return { ok: false, falha: true, erro: "Não consegui gravar a compra." };
+  }
+  gravarLigacoes();
   return { ok: true };
 }
 
 /** Anda a máquina quando a ligação da vez termina. Idempotente. */
 export function avancar() {
+  // Roda no fim de cada turno do negociador e a cada consulta das telas: nunca derruba a ligação nem a tela.
+  semQuebrar("andar a compra", andar);
+}
+function andar() {
   const c = compra();
   const i = FORNECEDORES.findIndex((f) => c.estado === ligandoPara(f.id));
-  if (i < 0 || !terminou(ligacao(FORNECEDORES[i].id))) return;
+  if (i < 0) return;
+  // Só durante as ligações: depois da comparação as propostas do painel ficam como foram comparadas.
+  gravarLigacoes();
+  if (!terminou(ligacao(FORNECEDORES[i].id))) return;
   const proximo = FORNECEDORES[i + 1];
   if (proximo) {
-    novaLigacao(proximo.id, "tocando");
+    // Grava primeiro: se falhar, B ainda não toca e a próxima consulta tenta de novo.
     mudar(ligandoPara(proximo.id));
+    novaLigacao(proximo.id, "tocando");
+    gravarLigacoes();
     return;
   }
   const ls = FORNECEDORES.map((f) => ligacao(f.id)!);
-  c.comparacao = comparar(
+  const comparacao = comparar(
     ls.map((l) => ({ id: l.fornecedor.id, nome: l.fornecedor.nome, oferta: l.oferta, indisponivel: l.indisponivel, status: l.status })),
     ls[0].pedido.prazo_entrega,
     ls[0].privado.teto_total,
   );
-  c.frase = fraseRecomendacao(c.comparacao);
+  gravarComparacaoVoz(
+    c.pedido!,
+    fraseRecomendacao(comparacao),
+    comparacao.avaliadas.map((a) => ({ nome: a.nome, marcas: a.marcas, motivo: a.motivo })),
+  );
   mudar("OFERTAS_COLETADAS");
 }
 
 /** O produtor atendeu a ligação de volta: o agente fala a recomendação. */
 export function produtorAtendeu() {
   const c = compra();
-  if (c.estado === "OFERTAS_COLETADAS") mudar("AGUARDANDO_APROVACAO");
+  if (c.estado === "OFERTAS_COLETADAS") semQuebrar("produtor atendeu", () => mudar("AGUARDANDO_APROVACAO"));
   return c.frase;
 }
 
@@ -194,10 +350,19 @@ export function aprovarOferta(ofertaId: string) {
       fala: `Com o ${letra(id)} não dá: ${a.motivo}.` + (rec ? ` Fecho com o ${letra(rec)}?` : " Quer que eu cancele?"),
     };
   }
-  c.fechada_com = id;
-  mudar("FECHADA");
+  const linha = pedidoVoz(c.pedido!)?.ofertas.find((o) => o.nome === a.nome);
+  const r = linha
+    ? (semQuebrar("fechar a compra", () => fecharPedidoVoz(c.pedido!, linha.id)) ?? FALHA_AO_REGISTRAR)
+    : { ok: false, erro: "Proposta não gravada." };
+  if (!r.ok) return { ok: false, erro: r.erro, fala: r === FALHA_AO_REGISTRAR ? FALHA_AO_REGISTRAR.fala : c.frase };
   return { ok: true, fala: `Pronto, compra fechada com o ${letra(id)}, ${a.nome}, por ${valor(a.total!)}. Obrigado!` };
 }
+
+const FALHA_AO_REGISTRAR = {
+  ok: false,
+  erro: "Falha ao gravar no banco.",
+  fala: "Tive um problema pra registrar agora, não fechei ainda. Pode falar de novo, por favor?",
+};
 
 // "fecha com o B", "o bê", "fornecedor A": o fornecedor que o produtor disse vale mais que o do modelo.
 const NOMEADO = /(?:^|\s)(?:com|o|do|no|pro|fornecedor)\s+(?:o\s+)?(a|á|b|bê)(?=[\s.,!?]|$)/i;
@@ -209,17 +374,19 @@ export function fornecedorNomeado(fala: string): string | undefined {
 export function cancelarTarefa() {
   const c = compra();
   if (c.estado === "FECHADA" || c.estado === "CANCELADA") return { ok: false, erro: `A compra já está ${c.estado}.` };
-  mudar("CANCELADA");
+  if (semQuebrar("cancelar", () => (mudar("CANCELADA"), true)) === undefined)
+    return { ok: false, erro: "Falha ao gravar no banco.", fala: "Tive um problema pra registrar o cancelamento. Pode repetir?" };
   return { ok: true, fala: "Tudo bem, cancelei a compra. Não fechei com ninguém." };
 }
 
 /** Bloco do prompt do agente de aprovação: as ofertas e a recomendação, já decididas pelo código. */
 export function contextoAprovacao() {
   const c = compra();
+  // As propostas vêm do SQLite (a mesma linha do painel), não da ligação em memória.
+  const ofertas = c.pedido !== undefined ? (pedidoVoz(c.pedido)?.ofertas ?? []) : [];
   const linhas = (c.comparacao?.avaliadas ?? []).map((a) => {
-    const l = ligacao(a.id)!;
-    const o = l.oferta;
-    return `- oferta_id "${a.id}" (${letra(a.id)}, ${a.nome}): ${a.total !== undefined ? `total ${a.total} reais com frete` : "sem total"}, entrega ${o.prazo_entrega ?? "–"}, frete ${o.frete ?? "–"}, pagamento ${o.pagamento ?? "–"}. ${a.motivo ? `DESCARTADA: ${a.motivo}.` : a.marcas.includes("recomendada") ? "RECOMENDADA." : "válida."}`;
+    const o = ofertas.find((x) => x.nome === a.nome);
+    return `- oferta_id "${a.id}" (${letra(a.id)}, ${a.nome}): ${a.total !== undefined ? `total ${a.total} reais com frete` : "sem total"}, entrega ${o?.entrega ?? "–"}, frete ${o?.frete ?? "–"}, pagamento ${o?.pagamento ?? "–"}. ${a.motivo ? `DESCARTADA: ${a.motivo}.` : a.marcas.includes("recomendada") ? "RECOMENDADA." : "válida."}`;
   });
   return [
     `ESTADO DA COMPRA: ${c.estado}${c.fechada_com ? ` com ${letra(c.fechada_com)}` : ""}.`,
@@ -234,6 +401,7 @@ export function visaoCompra() {
   avancar();
   const c = compra();
   return {
+    pedido: c.pedido,
     estado: c.estado,
     historico: c.historico,
     comparacao: c.comparacao,

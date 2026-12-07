@@ -1,0 +1,50 @@
+// Tipos de portal/voz.mjs para o TypeScript (lib/compra.ts). Valores de entrada em reais; as linhas lidas, em centavos.
+export const PERFIL_VOZ: { cooperativa: string; cidade: string; uf: string };
+export type TarefaVoz = { produto: string; quantidade: number; unidade: string; prazo: string; teto: number };
+export type OfertaVozRow = {
+  id: number;
+  nome: string;
+  total: number | null;
+  entrega: string | null;
+  pagamento: string | null;
+  unitario: number | null;
+  frete: string | null;
+  dentro_teto: 0 | 1 | null;
+  status: string | null;
+  marcas: string | null;
+  motivo: string | null;
+};
+export type PedidoVozRow = {
+  id: number;
+  produto: string;
+  quant: number;
+  unidade: string | null;
+  prazo: string;
+  teto: number;
+  estado: string;
+  historico: string | null;
+  frase: string | null;
+  aprovada: number | null;
+  ofertas: OfertaVozRow[];
+};
+export type PropostaVoz = {
+  total?: number;
+  entrega?: string;
+  pagamento?: string;
+  unitario?: number;
+  frete?: string;
+  dentro_teto?: boolean | null;
+  status?: string;
+  motivo?: string;
+};
+export function orgVoz(): number;
+export function contaVoz(papel?: "produtor" | "cooperativa"): number;
+export function abrirPedidoVoz(t: TarefaVoz): number;
+export function corrigirPedidoVoz(id: number, t: TarefaVoz): void;
+export function pedidoVoz(id: number): PedidoVozRow | undefined;
+export function mudarEstadoVoz(id: number, estado: string): void;
+export function gravarPropostaVoz(id: number, nome: string, x: PropostaVoz): void;
+export function gravarComparacaoVoz(id: number, frase: string, avaliadas: { nome: string; marcas: string[]; motivo?: string }[]): void;
+export function fecharPedidoVoz(id: number, ofertaId: number): { ok: boolean; erro?: string };
+export function retomarPedidoVoz(janela?: number): number | undefined;
+export function interromperPedidosVoz(exceto?: number): void;

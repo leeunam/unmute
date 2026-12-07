@@ -1,5 +1,7 @@
 # Imagem do Desenrola Agro para a VPS (scripts/deploy-vps.sh). O .env não entra na imagem: vai no serviço.
 FROM node:22-slim
+# O deploy-vps.sh apaga as imagens sem tag do desenrola por este label (e só elas).
+LABEL projeto=desenrola-agro
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
