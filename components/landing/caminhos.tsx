@@ -129,7 +129,7 @@ function PreviaCooperativa() {
       <div className="caminho-lider mt-2 rounded-[10px] bg-white px-3 py-2.5 ring-1 ring-[#d6dfd0]">
         <p className="text-[9.5px] font-bold tracking-[0.1em] text-[#476357] uppercase">Base de cooperados</p>
         <p className="mt-1.5 text-[13px] font-bold text-[#24362d]">Fazenda Ipê</p>
-        <p className="text-[10px] text-[#4e6255]">Espaço de demonstração · 1 cotação(ões)</p>
+        <p className="text-[10px] text-[#4e6255]">Espaço de demonstração · 1 cotação</p>
         <p className="mt-0.5 text-[10px] text-[#4e6255]">Última: diesel</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <Pilula tom="voz">por voz</Pilula>
