@@ -55,7 +55,7 @@ A voz aparece dos dois lados, e não por moda. O fornecedor continua atendendo o
 
 | Tela do produtor: as duas ofertas e a recomendação | Celular do fornecedor tocando |
 |---|---|
-| ![Tela do produtor com as duas ofertas e a recomendação](docs/prints/produtor-aprovacao.png) | ![Celular do fornecedor recebendo a ligação do agente](docs/prints/fornecedor-tocando.png) |
+| ![Tela do produtor com as duas ofertas e a recomendação](docs/prints/produtor-aprovacao.webp) | ![Celular do fornecedor recebendo a ligação do agente](docs/prints/fornecedor-tocando.webp) |
 
 ## Painel de compras
 
