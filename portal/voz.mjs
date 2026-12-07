@@ -109,6 +109,19 @@ function contatoVoz(dono, nome) {
 
 const marco = (estado) => ({ estado, em: Date.now() });
 
+// O que a voz grava respeita os limites do painel (portal/api.mjs: produto 70, pagamento 100, canal 160):
+// o modelo pode anotar mais longo, e o painel não deve receber da voz o que o próprio formulário recusa.
+// Corta na última palavra que cabe e marca com "…"; a tela de voz continua com o texto inteiro.
+export const LIMITE_VOZ = { produto: 70, unidade: 20, pagamento: 100, frete: 160, motivo: 160 };
+export function ate(texto, max) {
+  if (texto === undefined || texto === null) return null;
+  const s = String(texto).trim();
+  if (s.length <= max) return s;
+  const corte = s.slice(0, max - 1);
+  const espaco = corte.lastIndexOf(" ");
+  return `${(espaco > max * 0.6 ? corte.slice(0, espaco) : corte).replace(/[\s,;:.(–-]+$/, "")}…`;
+}
+
 /** A tarefa de voz completa vira um pedido do produtor fixo. teto em reais. */
 export function abrirPedidoVoz(t) {
   const dono = contaVoz();
@@ -116,9 +129,9 @@ export function abrirPedidoVoz(t) {
     run(
       "INSERT INTO pedido(dono,produto,quant,unidade,cidade,uf,prazo,teto,criado,origem,estado,historico) VALUES(?,?,?,?,?,?,?,?,?,'voz','CRIADA',?)",
       dono,
-      t.produto,
+      ate(t.produto, LIMITE_VOZ.produto),
       t.quantidade,
-      t.unidade,
+      ate(t.unidade, LIMITE_VOZ.unidade),
       PERFIL_VOZ.cidade,
       PERFIL_VOZ.uf,
       t.prazo,
@@ -133,9 +146,9 @@ export function abrirPedidoVoz(t) {
 export function corrigirPedidoVoz(id, t) {
   run(
     "UPDATE pedido SET produto=?,quant=?,unidade=?,prazo=?,teto=? WHERE id=? AND origem='voz' AND estado='CRIADA'",
-    t.produto,
+    ate(t.produto, LIMITE_VOZ.produto),
     t.quantidade,
-    t.unidade,
+    ate(t.unidade, LIMITE_VOZ.unidade),
     t.prazo,
     cent(t.teto),
     id,
@@ -173,12 +186,12 @@ export function gravarPropostaVoz(id, nome, x) {
     contatoVoz(p.dono, nome),
     cent(x.total),
     x.entrega ?? null,
-    x.pagamento ?? null,
+    ate(x.pagamento, LIMITE_VOZ.pagamento),
     cent(x.unitario),
-    x.frete ?? null,
+    ate(x.frete, LIMITE_VOZ.frete),
     x.dentro_teto === undefined || x.dentro_teto === null ? null : x.dentro_teto ? 1 : 0,
     x.status ?? null,
-    x.motivo ?? null,
+    ate(x.motivo, LIMITE_VOZ.motivo),
   );
 }
 

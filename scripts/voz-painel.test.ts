@@ -11,7 +11,7 @@ import { finalizar, ligacao, registrarOferta, type Ligacao } from "../lib/negoci
 import { aplicarCriarTarefa, resetar } from "../lib/tarefa";
 import { handle } from "../portal/api.mjs";
 import { db, fechar } from "../portal/store.mjs";
-import { contaVoz } from "../portal/voz.mjs";
+import { ate, contaVoz, LIMITE_VOZ } from "../portal/voz.mjs";
 
 // O banco é aberto na 1ª consulta: daqui em diante tudo grava num arquivo temporário.
 process.env.CAMPO_DB = join(mkdtempSync(join(tmpdir(), "desenrola-voz-")), "campo.sqlite");
@@ -105,6 +105,19 @@ test("a tarefa de voz completa vira um pedido do produtor fixo; corrigir muda o 
   assert.equal(aplicarCriarTarefa({ teto_total: 14800 }).ok, true);
   assert.equal(pedidoDaTarefa(), id, "a correção não abre outro pedido");
   assert.equal(pedido(id).teto, 1_480_000);
+});
+
+test("o que a voz grava no painel respeita os limites do painel, cortado na palavra", (t) => {
+  hoje(t);
+  resetar();
+  resetarCompra();
+  const longo = "Óleo diesel B S10 aditivado com 15% de biodiesel (B15), para frota e gerador"; // 78 caracteres
+  assert.equal(aplicarCriarTarefa({ produto: longo, quantidade: 180000, prazo_entrega: "até quinta", teto_total: 1250000 }).ok, true);
+  const p = pedido(pedidoDaTarefa()!);
+  assert.equal(p.produto, "Óleo diesel B S10 aditivado com 15% de biodiesel (B15), para frota e…");
+  assert.ok(String(p.produto).length <= LIMITE_VOZ.produto);
+  assert.equal(ate("pix à vista", LIMITE_VOZ.pagamento), "pix à vista", "texto curto passa igual");
+  assert.equal(ate(undefined, 10), null);
 });
 
 test("cada registrar_oferta entra como proposta do pedido, com a marca de dentro ou acima do teto", (t) => {
