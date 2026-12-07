@@ -582,6 +582,9 @@ dialog::backdrop {
   color: var(--ink);
   margin: 12px 0 2px;
   font-variant-numeric: tabular-nums;
+  /* Número não quebra no meio ("R$ 1.262.400,0" / "0"): o overflow-wrap: anywhere geral não vale aqui. */
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 .proposta dl {
   display: grid;
