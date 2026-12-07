@@ -70,7 +70,7 @@ const NUMEROS: { valor: string; unidade?: string; rotulo: string }[] = [
 const REGRAS = [
   "Diz que é uma inteligência artificial logo no alô.",
   "Não sabe o seu teto: leva só uma meta de preço.",
-  "Só desliga com preço, prazo, frete e pagamento na mão.",
+  "Só desliga com preço, prazo, frete e pagamento, ou quando o fornecedor não pode atender.",
   "Não compra nada sem o seu “fecha”.",
 ];
 
@@ -324,8 +324,7 @@ export default function Landing() {
             <div className="border-t border-border py-8 sm:border-t-0 sm:border-l sm:pl-10">
               <p className="font-display text-[96px] leading-[0.8] text-campo sm:text-[128px]">8</p>
               <p className="mt-4 max-w-[38ch] text-[17px] leading-relaxed">
-                fornecedores consultados numa cotação real de 15 mil litros de diesel em Feliz Natal (MT). Uma ligação de cada vez,
-                anotando preço, prazo e frete.
+                fornecedores consultados numa cotação real de 15 mil litros de diesel em Feliz Natal (MT).
               </p>
               <a href={UNICAFES} {...novaAba} className="mt-3 inline-flex items-center gap-1 text-[13px] text-palha underline-offset-4 hover:underline">
                 Fonte: Unicafes, cotação de janeiro de 2025
@@ -485,13 +484,13 @@ export default function Landing() {
                 Pede o diesel.
                 <span className="block text-tinta">A gente desenrola.</span>
               </h2>
-              <p className="mt-5 max-w-[44ch] text-[17px] leading-relaxed text-white/85">
-                Você faz o pedido, alguém atende os celulares e você ouve a proposta. Leva uns três minutos.
+              <p className="mt-5 max-w-[44ch] text-[17px] leading-relaxed text-white">
+                Você faz o pedido, alguém atende os celulares e você ouve a proposta.
               </p>
             </div>
             <div className="flex w-full flex-col gap-3 sm:w-auto">
               <BotaoDemo className="bg-white hover:bg-white/90" />
-              <AvisoFone className="text-white/80 [&_svg]:text-white" />
+              <AvisoFone className="text-white [&_svg]:text-white" />
             </div>
           </div>
           <div className="mx-auto flex max-w-[1200px] flex-col gap-4 border-t border-white/20 px-5 py-6 text-[14px] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-10">
@@ -504,7 +503,7 @@ export default function Landing() {
               <GithubLogo weight="duotone" className="size-[18px]" />
               Código no GitHub
             </a>
-            <p className="m-0 text-white/75">Na demo, os fornecedores são pessoas numa tela que imita o celular. Nenhuma empresa real é chamada.</p>
+            <p className="m-0 text-white">Na demo, os fornecedores são pessoas numa tela que imita o celular. Nenhuma empresa real é chamada.</p>
           </div>
           <Grama className="-mb-px text-tinta/60" />
         </div>
