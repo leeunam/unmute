@@ -3,12 +3,13 @@ import { cn } from "@/lib/utils";
 
 export type EtapaCompra = "pedido" | "ligando_a" | "ligando_b" | "aprovacao" | "fechada" | "cancelada";
 
-const ETAPAS: { chave: Exclude<EtapaCompra, "cancelada">; rotulo: string; agora: string }[] = [
-  { chave: "pedido", rotulo: "Pedido", agora: "Anotando o pedido" },
-  { chave: "ligando_a", rotulo: "Fornecedor A", agora: "Ligando para A" },
-  { chave: "ligando_b", rotulo: "Fornecedor B", agora: "Ligando para B" },
-  { chave: "aprovacao", rotulo: "Aprovação", agora: "Aguardando sua aprovação" },
-  { chave: "fechada", rotulo: "Fechada", agora: "Compra fechada" },
+// curto: o rótulo quando a faixa tem menos de 28rem (no celular, «Fornecedor A» e «Aprovação» encostavam).
+const ETAPAS: { chave: Exclude<EtapaCompra, "cancelada">; rotulo: string; curto: string; agora: string }[] = [
+  { chave: "pedido", rotulo: "Pedido", curto: "Pedido", agora: "Anotando o pedido" },
+  { chave: "ligando_a", rotulo: "Fornecedor A", curto: "A", agora: "Ligando para A" },
+  { chave: "ligando_b", rotulo: "Fornecedor B", curto: "B", agora: "Ligando para B" },
+  { chave: "aprovacao", rotulo: "Aprovação", curto: "Aprovar", agora: "Aguardando sua aprovação" },
+  { chave: "fechada", rotulo: "Fechada", curto: "Fechada", agora: "Compra fechada" },
 ];
 
 /** Onde a compra está: pedido → A → B → aprovação → fechada (ou cancelada). */
@@ -17,7 +18,7 @@ export function EtapasCompra({ atual }: { atual: EtapaCompra }) {
   const idx = cancelada ? -1 : ETAPAS.findIndex((e) => e.chave === atual);
   const fim = atual === "fechada";
   return (
-    <div>
+    <div className="@container">
       <p className="mb-2 text-[13px] text-muted-foreground">
         {cancelada ? "Compra cancelada" : ETAPAS[idx]?.agora}
       </p>
@@ -55,11 +56,12 @@ export function EtapasCompra({ atual }: { atual: EtapaCompra }) {
               </span>
               <span
                 className={cn(
-                  "text-xs font-medium",
+                  "text-[11px] font-medium @md:text-xs",
                   agora ? "text-primary-ink" : feita ? "text-foreground" : "text-muted-foreground",
                 )}
               >
-                {e.rotulo}
+                <span className="@md:hidden">{e.curto}</span>
+                <span className="hidden @md:inline">{e.rotulo}</span>
               </span>
             </li>
           );
