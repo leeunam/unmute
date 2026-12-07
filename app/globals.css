@@ -187,6 +187,16 @@
   --shadow-bubble: var(--shadow-bubble);
 
   --font-sans: var(--font-plex), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-bebas), "Bebas Neue", Impact, sans-serif;
+
+  /* As cores do deck, só para a landing: tinta, verde do campo, broto (verde claro sobre a tinta) e névoa. */
+  --color-tinta: #0d2a1e;
+  --color-tinta-2: #163a2a;
+  --color-campo: #4a9630;
+  --color-campo-2: #3c7d27;
+  --color-broto: #9fd38b;
+  --color-nevoa: #f3f7f2;
+  --color-palha: #4f6158;
 }
 
 @layer base {
@@ -389,5 +399,40 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .onda-chamada, .anel-chamada { animation: none; }
+  }
+}
+
+/* Landing: o painel do topo com as linhas da lavoura e a entrada ao rolar a página. */
+@layer components {
+  /* Linhas de plantio que fogem para o horizonte, desenhadas em CSS: nenhuma imagem para baixar. */
+  .lavoura {
+    background:
+      radial-gradient(70% 55% at 78% 30%, rgb(159 211 139 / 0.16) 0%, transparent 70%),
+      radial-gradient(60% 50% at 10% 100%, rgb(74 150 48 / 0.22) 0%, transparent 70%),
+      #0d2a1e;
+  }
+  /* A conversa que rola sozinha: some no topo em vez de cortar o balão. */
+  .some-no-topo {
+    mask-image: linear-gradient(to bottom, transparent 0, #000 48px);
+  }
+  .passo-mock {
+    transition:
+      opacity 420ms var(--ease-ui),
+      transform 420ms var(--ease-ui);
+  }
+  .passo-mock[data-on="false"] {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  .rola-mock {
+    transition:
+      transform 560ms var(--ease-ui),
+      opacity 300ms var(--ease-micro);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .passo-mock,
+    .rola-mock {
+      transition: none;
+    }
   }
 }
