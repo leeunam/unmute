@@ -850,21 +850,35 @@ setInterval(async () => {
   } catch {}
 }, 2000);
 // /painel?voz (link da tela de voz): entra direto na sala da voz.
-const entrarNaVoz = new URLSearchParams(location.search).has("voz");
-if (entrarNaVoz) history.replaceState(null, "", "/painel");
-(entrarNaVoz
-  ? api()
-      .then((s) => (s.usuario?.voz ? null : api({ acao: "demo", voz: true, papel: "produtor" })))
-      .then(refresh)
-      .then(() => {
-        // Com uma compra por voz em andamento, abre direto nela.
-        const p = st.pedidos?.find(aberta);
-        if (!p) return;
-        active = p.id;
-        tab = "order";
-        draw();
-      })
-  : refresh()
+// /painel?perfil=produtor|cooperativa (links da página inicial): entra direto na demonstração desse perfil.
+const params = new URLSearchParams(location.search);
+const entrarNaVoz = params.has("voz");
+const perfil = ["produtor", "cooperativa"].includes(params.get("perfil")) ? params.get("perfil") : null;
+if (entrarNaVoz || perfil) history.replaceState(null, "", "/painel");
+// Já na demonstração com o outro perfil: troca, e o espaço de teste continua o mesmo. Conta real: não mexe.
+const entrarNoPerfil = (s) =>
+  s.usuario && !s.usuario.demo
+    ? null
+    : s.usuario?.demo && !s.usuario.voz
+      ? s.usuario.papel === perfil
+        ? null
+        : api({ acao: "trocar" })
+      : api({ acao: "demo", papel: perfil });
+(perfil
+  ? api().then(entrarNoPerfil).then(refresh)
+  : entrarNaVoz
+    ? api()
+        .then((s) => (s.usuario?.voz ? null : api({ acao: "demo", voz: true, papel: "produtor" })))
+        .then(refresh)
+        .then(() => {
+          // Com uma compra por voz em andamento, abre direto nela.
+          const p = st.pedidos?.find(aberta);
+          if (!p) return;
+          active = p.id;
+          tab = "order";
+          draw();
+        })
+    : refresh()
 ).catch(() => {
   app.innerHTML =
     '<article class="card"><h1>Painel indisponível</h1><p>Não foi possível carregar sua sessão.</p><a href="/painel">Tentar novamente</a></article>';

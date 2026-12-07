@@ -131,6 +131,8 @@ agente da Agora cai junto. Depois de um restart, a compra que esperava o "fecha"
 como seguir e ficam `CANCELADA` no painel. Uma sessão de voz nova também cancela as compras que ficaram no meio.
 
 No painel, a sala da voz abre em `/painel?voz` (o link da tela de voz) ou pelo botão **Acompanhar a compra por voz**.
+Os links da página inicial abrem a demonstração direto no perfil: `/painel?perfil=produtor` e `/painel?perfil=cooperativa`.
+Quem já está na demonstração com o outro perfil troca de perfil no mesmo espaço de teste; uma conta real não é mexida.
 Ela é pública e permanente, então só aceita acompanhar, aprovar, trocar de perfil e sair: cadastro de cooperado,
 contato, cotação manual e proposta manual são recusados (403). Quem grava ali é só o fluxo de voz.
 O painel consulta a cada 2 s enquanto mostra a lista ou uma cotação por voz e só redesenha quando algo mudou. A

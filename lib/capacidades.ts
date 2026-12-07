@@ -80,7 +80,7 @@ export const CAPACIDADES: Capacidade[] = [
     titulo: "Cadastro e importação de CSV",
     frase:
       "A cooperativa cadastra os produtores e o produtor cadastra os fornecedores, um a um ou de uma vez por planilha CSV, com um modelo pronto para baixar.",
-    onde: { texto: "Painel, aba Fornecedores (produtor) ou Clientes (cooperativa)", href: "/painel" },
+    onde: { texto: "Painel do produtor, aba Fornecedores", href: "/painel?perfil=produtor" },
   },
   {
     // portal/busca.mjs.
@@ -88,7 +88,7 @@ export const CAPACIDADES: Capacidade[] = [
     titulo: "Busca fornecedores por região",
     frase:
       "O produtor informa a cidade, o estado e o produto e recebe empresas da região para a cotação. Na demo, a lista vem de um diretório de exemplo, com empresas fictícias.",
-    onde: { texto: "Painel do produtor, Buscar fornecedores", href: "/painel" },
+    onde: { texto: "Painel do produtor, Buscar fornecedores", href: "/painel?perfil=produtor" },
   },
   {
     // lib/feita.ts (rodízio de chaves, comReserva).

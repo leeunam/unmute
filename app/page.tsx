@@ -162,22 +162,22 @@ const CAMINHOS: { titulo: string; texto: string; icone: Icone; botoes: ReactNode
   {
     titulo: "Painel do produtor",
     texto:
-      "As cotações, as propostas lado a lado com frete e prazo, o que você pagou a cada fornecedor e a busca de fornecedores por região. Entre em “Sou produtor”.",
+      "As cotações, as propostas lado a lado com frete e prazo, o que você pagou a cada fornecedor e a busca de fornecedores por região.",
     icone: Storefront,
     botoes: (
-      <Botao href="/painel" icone={ArrowRight}>
-        Abrir o painel
+      <Botao href="/painel?perfil=produtor" icone={ArrowRight}>
+        Abrir o painel do produtor
       </Botao>
     ),
   },
   {
     titulo: "Painel da cooperativa",
     texto:
-      "Os cooperados, a última cotação de cada um, o convite para novos e a importação da base por CSV. Entre em “Sou cooperativa”.",
+      "Os cooperados, a última cotação de cada um, o convite para novos e a importação da base por CSV.",
     icone: UsersThree,
     botoes: (
-      <Botao href="/painel" icone={ArrowRight}>
-        Abrir o painel
+      <Botao href="/painel?perfil=cooperativa" icone={ArrowRight}>
+        Abrir o painel da cooperativa
       </Botao>
     ),
   },

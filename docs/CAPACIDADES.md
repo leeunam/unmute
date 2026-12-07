@@ -52,13 +52,13 @@ O produtor vê as cotações, as propostas lado a lado e o que pagou a cada forn
 
 A cooperativa cadastra os produtores e o produtor cadastra os fornecedores, um a um ou de uma vez por planilha CSV, com um modelo pronto para baixar.
 
-**Onde ver:** [Painel, aba Fornecedores (produtor) ou Clientes (cooperativa)](https://desenrola.daviduarte.com.br/painel)
+**Onde ver:** [Painel do produtor, aba Fornecedores](https://desenrola.daviduarte.com.br/painel?perfil=produtor)
 
 ## 10. Busca fornecedores por região
 
 O produtor informa a cidade, o estado e o produto e recebe empresas da região para a cotação. Na demo, a lista vem de um diretório de exemplo, com empresas fictícias.
 
-**Onde ver:** [Painel do produtor, Buscar fornecedores](https://desenrola.daviduarte.com.br/painel)
+**Onde ver:** [Painel do produtor, Buscar fornecedores](https://desenrola.daviduarte.com.br/painel?perfil=produtor)
 
 ## 11. A demo não cai por falta de crédito
 
