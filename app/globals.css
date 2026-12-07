@@ -776,3 +776,183 @@
     }
   }
 }
+
+/*
+ * Landing, "Outros caminhos": os cartões com a prévia viva (components/landing/caminhos.tsx).
+ * A prévia se monta uma vez ao entrar na tela (data-estado="vai") e reage ao mouse. Só transform e opacidade.
+ * As entradas usam fill-mode backwards: depois de acabar, o elemento volta ao estilo normal e o hover funciona.
+ */
+@layer components {
+  .caminho {
+    --caminho-atraso: 0ms;
+  }
+  /* Lado a lado, os três entram juntos na tela: uma onda curta da esquerda para a direita. */
+  @media (min-width: 768px) {
+    .caminho:nth-child(2) {
+      --caminho-atraso: 90ms;
+    }
+    .caminho:nth-child(3) {
+      --caminho-atraso: 160ms;
+    }
+  }
+  .caminho-palco {
+    display: grid;
+    height: 276px;
+    place-items: center;
+    overflow: hidden;
+    padding: 18px 18px 0;
+  }
+  .caminho-previa-painel {
+    width: 100%;
+    max-width: 340px;
+    align-self: start;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .caminho-celular {
+    align-self: start;
+  }
+  /* O cartão inteiro é o primeiro link; o anel de foco vai no cartão. */
+  .caminho-link-principal::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .caminho:has(.caminho-link:focus-visible) {
+    outline: 2px solid var(--color-campo-2);
+    outline-offset: 3px;
+  }
+  .caminho-seta {
+    transition: transform var(--dur-ui) var(--ease-ui);
+  }
+  .caminho-lider {
+    transition: transform 240ms var(--ease-ui);
+  }
+  .caminho-toca,
+  .caminho-toca-mouse {
+    transform-origin: 50% 85%;
+  }
+
+  /* O celular: o anel do botão do app anima sombra; aqui fica parado. As ondas (transform) só tocam na tela. */
+  .caminho .anel-chamada {
+    animation: none;
+  }
+  .caminho[data-visivel="false"] .onda-chamada {
+    animation-play-state: paused;
+  }
+
+  /* A cooperativa: pronta, mostra "Fechada"; antes de montar, "Esperando o seu fecha". */
+  .caminho-antes {
+    opacity: 0;
+  }
+  .caminho[data-estado="espera"] .caminho-antes {
+    opacity: 1;
+  }
+  .caminho[data-estado="espera"] .caminho-depois {
+    opacity: 0;
+  }
+
+  /* Ainda fora da tela: o lugar está guardado, as peças escondidas. */
+  .caminho[data-estado="espera"] :is(.caminho-lider, .caminho-apoio, .caminho-celular) {
+    opacity: 0;
+  }
+  .caminho[data-estado="espera"][data-caminho="produtor"] .caminho-marca {
+    opacity: 0;
+  }
+
+  /* Entrou na tela: o protagonista sobe, o apoio vem logo atrás, e a comparação chega depois das duas propostas. */
+  .caminho[data-estado="vai"] .caminho-lider,
+  .caminho[data-estado="vai"] .caminho-celular {
+    animation: caminho-sobe 560ms var(--ease-ui) backwards;
+    animation-delay: var(--caminho-atraso);
+    --caminho-de: 14px;
+  }
+  .caminho[data-estado="vai"] .caminho-apoio {
+    animation: caminho-sobe 520ms var(--ease-ui) backwards;
+    animation-delay: calc(var(--caminho-atraso) + 90ms);
+    --caminho-de: 10px;
+  }
+  .caminho[data-estado="vai"][data-caminho="produtor"] .caminho-marca {
+    animation: caminho-marca 300ms var(--ease-ui) backwards;
+    animation-delay: calc(var(--caminho-atraso) + 420ms);
+  }
+  /* A decisão chega: "Esperando o seu fecha" sai enquanto "Fechada" entra, no mesmo lugar. */
+  .caminho[data-estado="vai"] .caminho-antes {
+    animation: caminho-sai 220ms var(--ease-micro) both;
+    animation-delay: calc(var(--caminho-atraso) + 900ms);
+  }
+  .caminho[data-estado="vai"] .caminho-depois {
+    animation: caminho-marca 300ms var(--ease-ui) backwards;
+    animation-delay: calc(var(--caminho-atraso) + 940ms);
+  }
+  /* O celular, depois de subir, balança duas vezes: está tocando. */
+  .caminho[data-estado="vai"] .caminho-toca {
+    animation: caminho-toca 620ms var(--ease-micro);
+    animation-delay: calc(var(--caminho-atraso) + 480ms);
+  }
+
+  @keyframes caminho-sobe {
+    from {
+      opacity: 0;
+      transform: translateY(var(--caminho-de));
+    }
+  }
+  @keyframes caminho-marca {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+  @keyframes caminho-sai {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes caminho-toca {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    12% {
+      transform: rotate(-4deg);
+    }
+    28% {
+      transform: rotate(4deg);
+    }
+    44% {
+      transform: rotate(-3deg);
+    }
+    60% {
+      transform: rotate(2deg);
+    }
+    76% {
+      transform: rotate(-1deg);
+    }
+  }
+
+  /* Mouse em cima: a proposta recomendada e o cooperado sobem um pouco, o celular balança de novo, a seta anda. */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .caminho:hover .caminho-seta {
+      transform: translateX(3px);
+    }
+    .caminho:hover .caminho-link-principal {
+      text-decoration: underline;
+    }
+    .caminho:hover .caminho-lider {
+      transform: translateY(-3px);
+    }
+    .caminho:hover .caminho-toca-mouse {
+      animation: caminho-toca 620ms var(--ease-micro);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .caminho-seta,
+    .caminho-lider {
+      transition: none;
+    }
+  }
+}
