@@ -66,26 +66,197 @@ const escUrl = (u) => {
     return "#";
   }
 };
+// As telas são montadas com pedaços em lista (.join("")) para não criar espaços entre os elementos.
+const html = (...parts) => parts.flat().join("");
 function login() {
   account.innerHTML = auth === "home" ? btn("Entrar", "login") : btn("Início", "home");
+  if (auth === "login")
+    return html(
+      '<article class="card login">',
+      '<p class="kicker">Acesso ao painel</p>',
+      "<h1>Entre na sua conta</h1>",
+      '<p class="muted">Use o e-mail cadastrado pela cooperativa.</p>',
+      form(
+        "entrar",
+        field("E-mail", "email", 'autocomplete="username"', "", "email") +
+          field("Senha", "senha", 'autocomplete="current-password" maxlength="128"', "", "password"),
+        "Entrar",
+      ),
+      btn("Tenho um convite", "activate", "link"),
+      "</article>",
+    );
   if (auth !== "home")
-    return `<article class="card login"><p class="kicker">Acesso ao painel</p><h1>${auth === "login" ? "Entre na sua conta" : "Ative seu convite"}</h1><p class="muted">${auth === "login" ? "Use o e-mail cadastrado pela cooperativa." : "Use o código entregue pela cooperativa e escolha uma senha."}</p>${auth === "login" ? form("entrar", field("E-mail", "email", 'autocomplete="username"', "", "email") + field("Senha", "senha", 'autocomplete="current-password" maxlength="128"', "", "password"), "Entrar") + btn("Tenho um convite", "activate", "link") : form("ativar", field("Código do convite", "codigo", 'autocomplete="off"') + field("Crie uma senha de 10 caracteres ou mais", "senha", 'minlength="10" maxlength="128" autocomplete="new-password"', "", "password"), "Ativar acesso")}</article>`;
-  return `<div class="hero"><div class="eyebrow">Desenrola Agro · Compras rurais</div><h1>Seu próximo pedido começa no campo.</h1><p>Reúna fornecedores, compare o valor entregue e decida com quem comprar.</p><div class="bar">${btn("Entrar na minha conta", "login", "")}${btn("Ativar convite", "activate", "soft")}</div></div><div class="strip entry"><article class="card"><p class="kicker">Conheça a plataforma</p><h2>Escolha seu perfil de demonstração</h2><p>Explore um espaço de teste separado. Use apenas dados fictícios.</p><div class="choices">${btn("Sou produtor", "demoP", "")}${btn("Sou cooperativa", "demoC")}</div></article><article class="card"><p class="kicker">Assistente de voz</p><h2>Ouça uma negociação</h2><p>Peça uma cotação em português e acompanhe as propostas em uma sala compartilhada de teste.</p><a class="src" href="/voz">Abrir demonstração de voz</a></article></div>`;
+    return html(
+      '<article class="card login">',
+      '<p class="kicker">Acesso ao painel</p>',
+      "<h1>Ative seu convite</h1>",
+      '<p class="muted">Use o código entregue pela cooperativa e escolha uma senha.</p>',
+      form(
+        "ativar",
+        field("Código do convite", "codigo", 'autocomplete="off"') +
+          field(
+            "Crie uma senha de 10 caracteres ou mais",
+            "senha",
+            'minlength="10" maxlength="128" autocomplete="new-password"',
+            "",
+            "password",
+          ),
+        "Ativar acesso",
+      ),
+      "</article>",
+    );
+  return html(
+    '<div class="hero">',
+    '<div class="eyebrow">Desenrola Agro · Compras rurais</div>',
+    "<h1>Seu próximo pedido começa no campo.</h1>",
+    "<p>Reúna fornecedores, compare o valor entregue e decida com quem comprar.</p>",
+    '<div class="bar">',
+    btn("Entrar na minha conta", "login", ""),
+    btn("Ativar convite", "activate", "soft"),
+    "</div>",
+    "</div>",
+    '<div class="strip entry">',
+    '<article class="card">',
+    '<p class="kicker">Conheça a plataforma</p>',
+    "<h2>Escolha seu perfil de demonstração</h2>",
+    "<p>Explore um espaço de teste separado. Use apenas dados fictícios.</p>",
+    '<div class="choices">',
+    btn("Sou produtor", "demoP", ""),
+    btn("Sou cooperativa", "demoC"),
+    "</div>",
+    "</article>",
+    '<article class="card">',
+    '<p class="kicker">Assistente de voz</p>',
+    "<h2>Ouça uma negociação</h2>",
+    "<p>Peça uma cotação em português e acompanhe as propostas em uma sala compartilhada de teste.</p>",
+    '<a class="src" href="/voz">Abrir demonstração de voz</a>',
+    "</article>",
+    "</div>",
+  );
 }
 const pTab = () => st.usuario.papel === "produtor";
 const hero = (title, sub, action = "") =>
-  `<div class="hero short"><div class="eyebrow">${pTab() ? "Área do produtor" : "Área da cooperativa"} · ${esc(st.usuario.org)}</div><h1>${title}</h1><p>${sub}</p>${action && '<div class="bar">' + action + "</div>"}</div>`;
+  html(
+    '<div class="hero short">',
+    `<div class="eyebrow">${pTab() ? "Área do produtor" : "Área da cooperativa"} · ${esc(st.usuario.org)}</div>`,
+    `<h1>${title}</h1>`,
+    `<p>${sub}</p>`,
+    action && `<div class="bar">${action}</div>`,
+    "</div>",
+  );
 const supply = () => st.contatos.filter((x) => x.tipo === "fornecedor");
+const pedidoRow = (x) =>
+  html(
+    '<div class="row pair">',
+    "<div>",
+    `<h3>${esc(x.produto)}</h3>`,
+    `<small>${x.quant.toLocaleString("pt-BR")} L · ${esc(x.cidade)}/${esc(x.uf)} · até ${dt(x.prazo)}</small>`,
+    "</div>",
+    btn(x.aprovada ? "Ver aprovada" : "Abrir cotação", "abrir", "soft", `data-id="${x.id}"`),
+    "</div>",
+  );
+const cooperadoRow = (c) =>
+  html(
+    '<div class="row">',
+    `<b>${esc(c.nome)}</b>`,
+    `<small>${esc(c.email || "Espaço de demonstração")} · ${c.pedidos} cotação(ões)</small>`,
+    `<span class="pill">${c.ativo ? "Acesso ativo" : "Convite pendente"}</span>`,
+    "</div>",
+  );
 function dashboard() {
   const prod = pTab(),
     p = st.pedidos,
     co = st.cooperados;
-  return `<div class="strip"><article class="card"><p class="kicker">${prod ? "Minhas compras" : "Relacionamento"}</p><h2>${prod ? "Cotações recentes" : "Base de cooperados"}</h2>${prod ? (p.length ? p.map((x) => `<div class="row pair"><div><h3>${esc(x.produto)}</h3><small>${x.quant.toLocaleString("pt-BR")} L · ${esc(x.cidade)}/${esc(x.uf)} · até ${dt(x.prazo)}</small></div>${btn(x.aprovada ? "Ver aprovada" : "Abrir cotação", "abrir", "soft", `data-id="${x.id}"`)}</div>`).join("") : `<p class="empty">Você ainda não abriu uma cotação.</p>${st.usuario.demo ? btn("Carregar exemplo de diesel", "exemplo") : ""}`) : co.length ? co.map((c) => `<div class="row"><b>${esc(c.nome)}</b><small>${esc(c.email || "Espaço de demonstração")} · ${c.pedidos} cotação(ões)</small><span class="pill">${c.ativo ? "Acesso ativo" : "Convite pendente"}</span></div>`).join("") : '<p class="empty">Convide o primeiro cooperado para começar.</p>'}${invite ? `<p class="callout">Convite válido por 7 dias. Entregue diretamente ao cooperado. <b class="code">${esc(invite)}</b></p>` : ""}</article><article class="card"><p class="kicker">Visão geral</p><h2>${prod ? "Sua atividade" : "Adoção do serviço"}</h2><div class="stats">${prod ? `<div><b>${p.length}</b>Cotações</div><div><b>${p.filter((x) => x.aprovada).length}</b>Aprovadas</div>` : `<div><b>${co.length}</b>Cooperados</div><div><b>${co.reduce((a, c) => a + c.pedidos, 0)}</b>Cotações</div>`}</div>${prod ? '<p class="sep"><a class="src" href="/voz">Testar a negociação por voz</a><small> · Sala fictícia, separada deste histórico.</small></p>' : '<p class="sep muted">Cada produtor mantém suas propostas e seu teto de compra em uma área privada.</p>'}</article></div>`;
+  let lista;
+  if (prod)
+    lista = p.length
+      ? p.map(pedidoRow)
+      : [
+          '<p class="empty">Você ainda não abriu uma cotação.</p>',
+          st.usuario.demo ? btn("Carregar exemplo de diesel", "exemplo") : "",
+        ];
+  else
+    lista = co.length
+      ? co.map(cooperadoRow)
+      : '<p class="empty">Convide o primeiro cooperado para começar.</p>';
+  const stats = prod
+    ? [
+        `<div><b>${p.length}</b>Cotações</div>`,
+        `<div><b>${p.filter((x) => x.aprovada).length}</b>Aprovadas</div>`,
+      ]
+    : [
+        `<div><b>${co.length}</b>Cooperados</div>`,
+        `<div><b>${co.reduce((a, c) => a + c.pedidos, 0)}</b>Cotações</div>`,
+      ];
+  return html(
+    '<div class="strip">',
+    '<article class="card">',
+    `<p class="kicker">${prod ? "Minhas compras" : "Relacionamento"}</p>`,
+    `<h2>${prod ? "Cotações recentes" : "Base de cooperados"}</h2>`,
+    lista,
+    invite
+      ? `<p class="callout">Convite válido por 7 dias. Entregue diretamente ao cooperado. <b class="code">${esc(invite)}</b></p>`
+      : "",
+    "</article>",
+    '<article class="card">',
+    '<p class="kicker">Visão geral</p>',
+    `<h2>${prod ? "Sua atividade" : "Adoção do serviço"}</h2>`,
+    '<div class="stats">',
+    stats,
+    "</div>",
+    prod
+      ? '<p class="sep"><a class="src" href="/voz">Testar a negociação por voz</a><small> · Sala fictícia, separada deste histórico.</small></p>'
+      : '<p class="sep muted">Cada produtor mantém suas propostas e seu teto de compra em uma área privada.</p>',
+    "</article>",
+    "</div>",
+  );
 }
+const contatoRow = (c) =>
+  html(
+    '<div class="row">',
+    `<div class="pair"><b>${esc(c.nome)}</b><span class="pill">${esc(c.tipo)}</span></div>`,
+    `<small>${esc(c.cidade)}/${esc(c.uf)} · ${esc(c.canal)}</small>`,
+    c.fonte ? `<a class="src" target="_blank" rel="noreferrer" href="${escUrl(c.fonte)}">Ver fonte</a>` : "",
+    "</div>",
+  );
 function contatos() {
-  return `<article class="card"><p class="kicker">Minha base</p><h2>Clientes e fornecedores</h2><p>Guarde contatos próprios e adicione empresas encontradas na busca.</p>${detail("Cadastrar contato", form("contato", '<label>Tipo<select name="tipo"><option value="fornecedor">Fornecedor</option><option value="cliente">Cliente</option></select></label>' + field("Nome ou razão social", "nome", 'maxlength="100"') + '<div class="grid">' + city() + uf() + "</div>" + field("Telefone ou e-mail", "canal", 'maxlength="160"'), "Salvar contato"))}
- ${detail("Importar contatos de um CSV", form("importar", '<p>Use até 200 linhas em UTF-8 e o modelo abaixo. Duplicatas são ignoradas.</p><a class="src" href="/campo/modelo.csv" download>Baixar modelo CSV</a><label>Arquivo .csv<input required type="file" name="arquivo" accept=".csv,text/csv"></label>', "Importar base"))}
- ${st.contatos.map((c) => `<div class="row"><div class="pair"><b>${esc(c.nome)}</b><span class="pill">${esc(c.tipo)}</span></div><small>${esc(c.cidade)}/${esc(c.uf)} · ${esc(c.canal)}</small>${c.fonte ? `<a class="src" target="_blank" rel="noreferrer" href="${escUrl(c.fonte)}">Ver fonte</a>` : ""}</div>`).join("") || '<p class="empty">Nenhum contato cadastrado.</p>'}</article>`;
+  const cadastro = form(
+    "contato",
+    html(
+      '<label>Tipo<select name="tipo">',
+      '<option value="fornecedor">Fornecedor</option>',
+      '<option value="cliente">Cliente</option>',
+      "</select></label>",
+      field("Nome ou razão social", "nome", 'maxlength="100"'),
+      '<div class="grid">',
+      city(),
+      uf(),
+      "</div>",
+      field("Telefone ou e-mail", "canal", 'maxlength="160"'),
+    ),
+    "Salvar contato",
+  );
+  const importacao = form(
+    "importar",
+    html(
+      "<p>Use até 200 linhas em UTF-8 e o modelo abaixo. Duplicatas são ignoradas.</p>",
+      '<a class="src" href="/campo/modelo.csv" download>Baixar modelo CSV</a>',
+      '<label>Arquivo .csv<input required type="file" name="arquivo" accept=".csv,text/csv"></label>',
+    ),
+    "Importar base",
+  );
+  return html(
+    '<article class="card">',
+    '<p class="kicker">Minha base</p>',
+    "<h2>Clientes e fornecedores</h2>",
+    "<p>Guarde contatos próprios e adicione empresas encontradas na busca.</p>",
+    detail("Cadastrar contato", cadastro),
+    " ",
+    detail("Importar contatos de um CSV", importacao),
+    " ",
+    st.contatos.map(contatoRow).join("") || '<p class="empty">Nenhum contato cadastrado.</p>',
+    "</article>",
+  );
 }
 const searchFields = () =>
   field("Insumo", "produto", 'maxlength="70"', "Diesel S10") +
@@ -93,25 +264,138 @@ const searchFields = () =>
   field("Município", "cidade", 'maxlength="70"', "Sorriso") +
   uf() +
   "</div>";
+const resultadoRow = (x, i) =>
+  html(
+    '<div class="row">',
+    `<h3>${esc(x.nome)}</h3>`,
+    `<small>${esc(x.origem)} · ${esc(x.cidade)}/${esc(results.uf)}</small>`,
+    '<div class="bar">',
+    `<a class="src" href="${escUrl(x.fonte)}" rel="noreferrer" target="_blank">Conferir fonte</a>`,
+    btn("Salvar na base", "salvarLead", "soft", `data-id="${i}"`),
+    "</div>",
+    "</div>",
+  );
 function found() {
   if (!results) return "";
-  return `<div class="inset"><b>Potenciais fornecedores</b><p>${esc(results.modo)}</p><small>Confirme estoque, entrega, autorização e condições com a empresa. Nenhuma ligação é feita aqui.</small>${results.lista.map((x, i) => `<div class="row"><h3>${esc(x.nome)}</h3><small>${esc(x.origem)} · ${esc(x.cidade)}/${esc(results.uf)}</small><div class="bar"><a class="src" href="${escUrl(x.fonte)}" rel="noreferrer" target="_blank">Conferir fonte</a>${btn("Salvar na base", "salvarLead", "soft", `data-id="${i}"`)}</div></div>`).join("") || "<p>Nenhuma empresa encontrada neste recorte. Tente outro município ou cadastre seu fornecedor.</p>"}</div>`;
+  return html(
+    '<div class="inset">',
+    "<b>Potenciais fornecedores</b>",
+    `<p>${esc(results.modo)}</p>`,
+    "<small>Confirme estoque, entrega, autorização e condições com a empresa. Nenhuma ligação é feita aqui.</small>",
+    results.lista.map(resultadoRow).join("") ||
+      "<p>Nenhuma empresa encontrada neste recorte. Tente outro município ou cadastre seu fornecedor.</p>",
+    "</div>",
+  );
 }
 const localSearch = () =>
-  `<article class="card"><p class="kicker">Descoberta</p><h2>Encontrar fornecedores</h2>${form("busca", searchFields(), "Buscar empresas")}${found()}</article>`;
+  html(
+    '<article class="card">',
+    '<p class="kicker">Descoberta</p>',
+    "<h2>Encontrar fornecedores</h2>",
+    form("busca", searchFields(), "Buscar empresas"),
+    found(),
+    "</article>",
+  );
 function newOrder() {
-  return `<article class="card"><p class="kicker">Compras</p><h2>Nova cotação de diesel</h2><p>Ao salvar, o painel procura potenciais fornecedores na região.</p>${form("pedido", field("Produto", "produto", 'maxlength="70"', "Diesel S10") + '<div class="grid">' + field("Quantidade em litros", "quant", 'min="1" max="10000000" step="1"', "", "number") + field("Teto total com frete (R$)", "teto", 'min="0.01" step=".01"', "", "number") + city() + uf() + "</div>" + field("Receber até", "prazo", `min="${now()}"`, now(3), "date"), "Salvar e buscar fornecedores")}</article>`;
+  const campos = html(
+    field("Produto", "produto", 'maxlength="70"', "Diesel S10"),
+    '<div class="grid">',
+    field("Quantidade em litros", "quant", 'min="1" max="10000000" step="1"', "", "number"),
+    field("Teto total com frete (R$)", "teto", 'min="0.01" step=".01"', "", "number"),
+    city(),
+    uf(),
+    "</div>",
+    field("Receber até", "prazo", `min="${now()}"`, now(3), "date"),
+  );
+  return html(
+    '<article class="card">',
+    '<p class="kicker">Compras</p>',
+    "<h2>Nova cotação de diesel</h2>",
+    "<p>Ao salvar, o painel procura potenciais fornecedores na região.</p>",
+    form("pedido", campos, "Salvar e buscar fornecedores"),
+    "</article>",
+  );
 }
 const eligible = (p, o) => o.total <= p.teto && o.entrega <= p.prazo;
+function situacao(p, o, best) {
+  if (p.aprovada === o.id) return "Aprovada pelo produtor";
+  if (!eligible(p, o))
+    return [o.total > p.teto ? "Acima do teto" : "", o.entrega > p.prazo ? "Fora do prazo" : ""]
+      .filter(Boolean)
+      .join(" e ");
+  return o.id === best?.id ? "Menor total elegível" : "Elegível";
+}
+const ofertaRow = (p, o, best) =>
+  html(
+    '<div class="row">',
+    `<div class="pair"><b>${esc(o.nome)}</b><b>${money(o.total)}</b></div>`,
+    `<small>Com frete · ${dt(o.entrega)} · ${esc(o.pagamento)}</small>`,
+    `<span class="pill ${eligible(p, o) ? "" : "warn"}">${situacao(p, o, best)}</span>`,
+    " ",
+    !p.aprovada && eligible(p, o) ? btn("Aprovar proposta", "aprovar", "soft", `data-id="${o.id}"`) : "",
+    "</div>",
+  );
+function registro(p, su) {
+  if (p.aprovada)
+    return '<p class="callout">Decisão registrada. Nenhum pagamento ou pedido externo foi enviado.</p>';
+  if (!su.length)
+    return '<p class="callout">Salve um fornecedor na busca ou cadastre um contato para registrar sua proposta.</p>';
+  const campos = html(
+    '<label>Fornecedor<select name="contato">',
+    su.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`),
+    "</select></label>",
+    field("Total com frete (R$)", "total", 'min=".01" step=".01"', "", "number"),
+    field("Data de entrega", "entrega", "", p.prazo, "date"),
+    field("Condição de pagamento", "pagamento", 'maxlength="100"'),
+  );
+  return detail("Registrar proposta recebida", form("oferta", campos, "Salvar proposta"));
+}
 function order() {
   const p = st.pedidos.find((x) => x.id === active);
   if (!p) return dashboard();
-  const valid = p.ofertas.filter((o) => eligible(p, o)),
-    best = valid[0],
-    su = supply();
-  return `<div class="strip"><article class="card"><p class="kicker">Cotação #${p.id}</p><h2>${esc(p.produto)}</h2><p>${p.quant.toLocaleString("pt-BR")} litros · ${esc(p.cidade)}/${esc(p.uf)}<br>Entrega até ${dt(p.prazo)} · Teto de ${money(p.teto)}</p><h3 class="sep">Propostas recebidas</h3>${p.ofertas.map((o) => `<div class="row"><div class="pair"><b>${esc(o.nome)}</b><b>${money(o.total)}</b></div><small>Com frete · ${dt(o.entrega)} · ${esc(o.pagamento)}</small><span class="pill ${eligible(p, o) ? "" : "warn"}">${p.aprovada === o.id ? "Aprovada pelo produtor" : !eligible(p, o) ? [o.total > p.teto ? "Acima do teto" : "", o.entrega > p.prazo ? "Fora do prazo" : ""].filter(Boolean).join(" e ") : o.id === best?.id ? "Menor total elegível" : "Elegível"}</span> ${!p.aprovada && eligible(p, o) ? btn("Aprovar proposta", "aprovar", "soft", `data-id="${o.id}"`) : ""}</div>`).join("") || '<p class="empty">Ainda não há propostas. Registre o total entregue pelo fornecedor.</p>'}
- ${p.aprovada ? '<p class="callout">Decisão registrada. Nenhum pagamento ou pedido externo foi enviado.</p>' : su.length ? detail("Registrar proposta recebida", form("oferta", '<label>Fornecedor<select name="contato">' + su.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join("") + "</select></label>" + field("Total com frete (R$)", "total", 'min=".01" step=".01"', "", "number") + field("Data de entrega", "entrega", "", p.prazo, "date") + field("Condição de pagamento", "pagamento", 'maxlength="100"'), "Salvar proposta")) : '<p class="callout">Salve um fornecedor na busca ou cadastre um contato para registrar sua proposta.</p>'}</article><article class="card"><p class="kicker">Fornecimento</p><h2>Empresas na região</h2>${btn("Buscar para esta cotação", "buscarPedido")}${found()}</article></div>`;
+  const best = p.ofertas.filter((o) => eligible(p, o))[0];
+  return html(
+    '<div class="strip">',
+    '<article class="card">',
+    `<p class="kicker">Cotação #${p.id}</p>`,
+    `<h2>${esc(p.produto)}</h2>`,
+    `<p>${p.quant.toLocaleString("pt-BR")} litros · ${esc(p.cidade)}/${esc(p.uf)}<br>`,
+    `Entrega até ${dt(p.prazo)} · Teto de ${money(p.teto)}</p>`,
+    '<h3 class="sep">Propostas recebidas</h3>',
+    p.ofertas.map((o) => ofertaRow(p, o, best)).join("") ||
+      '<p class="empty">Ainda não há propostas. Registre o total entregue pelo fornecedor.</p>',
+    " ",
+    registro(p, supply()),
+    "</article>",
+    '<article class="card">',
+    '<p class="kicker">Fornecimento</p>',
+    "<h2>Empresas na região</h2>",
+    btn("Buscar para esta cotação", "buscarPedido"),
+    found(),
+    "</article>",
+    "</div>",
+  );
 }
+const convite = () =>
+  html(
+    '<article class="card">',
+    "<h2>Convidar cooperado</h2>",
+    "<p>A ativação cria um acesso individual de produtor vinculado à sua cooperativa.</p>",
+    form(
+      "cooperado",
+      field("Nome do cooperado", "nome", 'maxlength="100"') +
+        field(
+          "E-mail de acesso",
+          "email",
+          st.usuario.demo ? 'placeholder="nome@example.org"' : "",
+          "",
+          "email",
+        ),
+      "Gerar convite",
+    ),
+    "</article>",
+  );
+const telas = { inicio: dashboard, contatos, busca: localSearch, nova: newOrder, order, convite };
 function draw() {
   view++;
   if (!st.usuario) {
@@ -119,32 +403,33 @@ function draw() {
     return;
   }
   const prod = pTab();
-  account.innerHTML = `<div class="badgebar"><small>${st.usuario.demo ? "Demonstração" : "Minha conta"}</small>${st.usuario.demo ? btn("Trocar perfil", "trocar", "link") : ""}${btn("Sair", "sair", "link")}</div>`;
+  account.innerHTML = html(
+    '<div class="badgebar">',
+    `<small>${st.usuario.demo ? "Demonstração" : "Minha conta"}</small>`,
+    st.usuario.demo ? btn("Trocar perfil", "trocar", "link") : "",
+    btn("Sair", "sair", "link"),
+    "</div>",
+  );
   const mainBtn = prod ? btn("Nova cotação", "nova", "") : btn("Convidar cooperado", "convidar", "");
-  app.innerHTML =
+  const abas = [
+    ["inicio", prod ? "Cotações" : "Cooperados"],
+    ["contatos", "Contatos"],
+    ["busca", "Buscar fornecedores"],
+  ];
+  const atual = (k) => tab === k || (k === "inicio" && ["nova", "order", "convite"].includes(tab));
+  app.innerHTML = html(
     hero(
       prod ? "Minhas compras" : "Minha cooperativa",
       prod
         ? "Do pedido à melhor proposta entregue na fazenda."
         : "Acompanhe a adesão dos cooperados e organize sua base de contatos.",
       mainBtn,
-    ) +
-    `<nav class="tabs" aria-label="Navegação do painel">${[
-      ["inicio", prod ? "Cotações" : "Cooperados"],
-      ["contatos", "Contatos"],
-      ["busca", "Buscar fornecedores"],
-    ]
-      .map(([k, l]) =>
-        btn(
-          l,
-          "tab",
-          "",
-          `data-tab="${k}" ${tab === k || (k === "inicio" && ["nova", "order", "convite"].includes(tab)) ? 'aria-current="page"' : ""}`,
-        ),
-      )
-      .join(
-        "",
-      )}</nav><div id="content">${tab === "inicio" ? dashboard() : tab === "contatos" ? contatos() : tab === "busca" ? localSearch() : tab === "nova" ? newOrder() : tab === "order" ? order() : `<article class="card"><h2>Convidar cooperado</h2><p>A ativação cria um acesso individual de produtor vinculado à sua cooperativa.</p>${form("cooperado", field("Nome do cooperado", "nome", 'maxlength="100"') + field("E-mail de acesso", "email", st.usuario.demo ? 'placeholder="nome@example.org"' : "", "", "email"), "Gerar convite")}</article>`}</div>`;
+    ),
+    '<nav class="tabs" aria-label="Navegação do painel">',
+    abas.map(([k, l]) => btn(l, "tab", "", `data-tab="${k}" ${atual(k) ? 'aria-current="page"' : ""}`)),
+    "</nav>",
+    `<div id="content">${(telas[tab] || convite)()}</div>`,
+  );
 }
 function reset() {
   results = null;
