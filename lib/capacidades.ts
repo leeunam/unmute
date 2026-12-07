@@ -83,11 +83,11 @@ export const CAPACIDADES: Capacidade[] = [
     onde: { texto: "Painel do produtor, aba Fornecedores", href: "/painel?perfil=produtor" },
   },
   {
-    // portal/busca.mjs.
+    // portal/busca.mjs: sem BRAVE_SEARCH_API_KEY (o caso do deploy), só o diretório fictício, com diesel em MT.
     id: "busca",
     titulo: "Busca fornecedores por região",
     frase:
-      "O produtor informa a cidade, o estado e o produto e recebe empresas da região para a cotação. Na demo, a lista vem de um diretório de exemplo, com empresas fictícias.",
+      "O produtor informa a cidade, o estado e o produto e salva as empresas encontradas na sua base de fornecedores. Na demo, a busca acha diesel em cidades de Mato Grosso, como Sorriso, num diretório de empresas fictícias.",
     onde: { texto: "Painel do produtor, Buscar fornecedores", href: "/painel?perfil=produtor" },
   },
   {

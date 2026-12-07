@@ -56,7 +56,7 @@ A cooperativa cadastra os produtores e o produtor cadastra os fornecedores, um a
 
 ## 10. Busca fornecedores por região
 
-O produtor informa a cidade, o estado e o produto e recebe empresas da região para a cotação. Na demo, a lista vem de um diretório de exemplo, com empresas fictícias.
+O produtor informa a cidade, o estado e o produto e salva as empresas encontradas na sua base de fornecedores. Na demo, a busca acha diesel em cidades de Mato Grosso, como Sorriso, num diretório de empresas fictícias.
 
 **Onde ver:** [Painel do produtor, Buscar fornecedores](https://desenrola.daviduarte.com.br/painel?perfil=produtor)
 
