@@ -600,11 +600,16 @@ dialog::backdrop {
 }
 .proposta dt {
   color: var(--mut);
+  /* O rótulo fica inteiro ("Pagamento", não "Paga/ment/o"); quem quebra é o valor ao lado. */
+  flex-shrink: 0;
+  overflow-wrap: normal;
 }
 .proposta dd {
   margin: 0;
+  min-width: 0;
   font-weight: 600;
   text-align: right;
+  overflow-wrap: anywhere;
 }
 .proposta button {
   margin-top: 10px;
