@@ -67,6 +67,32 @@ try {
     await context.close();
     console.log(`Perfis e aprovação testados em ${width} × ${height}.`);
   }
+  // Links da página inicial: /painel?perfil=… abre direto no perfil, sem "Sou produtor". Trocar de perfil pelo link
+  // mantém o mesmo espaço de teste.
+  {
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    const base = process.env.BASE_URL || "http://127.0.0.1:3000";
+    const titulo = (t) => page.waitForFunction((t) => document.querySelector("h1")?.textContent === t, {}, t);
+    const conteudo = (t) => page.waitForFunction((t) => document.querySelector("#content")?.textContent.includes(t), {}, t);
+    await page.goto(`${base}/painel?perfil=produtor`);
+    await titulo("Minhas compras");
+    assert.equal(new URL(page.url()).search, "");
+    // A cotação de exemplo marca o espaço de teste: a cooperativa do mesmo espaço vê a cotação do cooperado.
+    await page.waitForSelector("[data-act=exemplo]", { visible: true });
+    await page.click("[data-act=exemplo]");
+    await page.waitForSelector("[data-act=aprovar]", { visible: true });
+    await page.goto(`${base}/painel?perfil=cooperativa`);
+    await titulo("Minha cooperativa");
+    await conteudo("1 cotação(ões)");
+    await page.goto(`${base}/painel?perfil=produtor`);
+    await titulo("Minhas compras");
+    await conteudo("Cotações recentes");
+    assert.equal(await page.$("#content .empty"), null, "o produtor perdeu a cotação de exemplo");
+    await context.close();
+    console.log("Links /painel?perfil= testados.");
+  }
 } finally {
   await browser.close();
 }

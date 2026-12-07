@@ -131,7 +131,7 @@ function login() {
     "<p>Peça uma cotação em português. As ligações e as propostas aparecem aqui, ao vivo, numa sala compartilhada de teste.</p>",
     '<div class="choices">',
     btn("Acompanhar a compra por voz", "demoVoz", ""),
-    '<a class="src" href="/">Abrir demonstração de voz</a>',
+    '<a class="src" href="/voz">Abrir demonstração de voz</a>',
     "</div>",
     "</article>",
     "</div>",
@@ -255,8 +255,8 @@ function dashboard() {
     "</div>",
     prod
       ? st.usuario.voz
-        ? '<p class="sep"><a class="src" href="/">Fazer um pedido por voz</a><small> · As ligações e as propostas aparecem aqui, ao vivo.</small></p>'
-        : `<p class="sep"><a class="src" href="/">Testar a negociação por voz</a><small> · As cotações por voz ficam na sala da voz.</small> ${btn("Ver a sala da voz", "demoVoz", "link")}</p>`
+        ? '<p class="sep"><a class="src" href="/voz">Fazer um pedido por voz</a><small> · As ligações e as propostas aparecem aqui, ao vivo.</small></p>'
+        : `<p class="sep"><a class="src" href="/voz">Testar a negociação por voz</a><small> · As cotações por voz ficam na sala da voz.</small> ${btn("Ver a sala da voz", "demoVoz", "link")}</p>`
       : '<p class="sep muted">Cada produtor mantém suas propostas e seu teto de compra em uma área privada.</p>',
     "</article>",
     prod ? historicoPrecos() : "",
@@ -505,7 +505,8 @@ function orderVoz(p) {
       ? html(
           '<section class="proposta fila">',
           `<div><span class="letra">${"AB"[p.ofertas.length]}</span><b>Próximo fornecedor</b></div>`,
-          '<p class="muted">Toca quando a ligação anterior terminar.</p>',
+          // Sem proposta ainda, ninguém ligou: o A toca quando o produtor disser «pode ligar».
+          `<p class="muted">${p.ofertas.length ? "Toca quando a ligação com o A terminar." : "Toca quando o produtor disser “pode ligar”."}</p>`,
           "</section>",
         )
       : "";
@@ -849,21 +850,35 @@ setInterval(async () => {
   } catch {}
 }, 2000);
 // /painel?voz (link da tela de voz): entra direto na sala da voz.
-const entrarNaVoz = new URLSearchParams(location.search).has("voz");
-if (entrarNaVoz) history.replaceState(null, "", "/painel");
-(entrarNaVoz
-  ? api()
-      .then((s) => (s.usuario?.voz ? null : api({ acao: "demo", voz: true, papel: "produtor" })))
-      .then(refresh)
-      .then(() => {
-        // Com uma compra por voz em andamento, abre direto nela.
-        const p = st.pedidos?.find(aberta);
-        if (!p) return;
-        active = p.id;
-        tab = "order";
-        draw();
-      })
-  : refresh()
+// /painel?perfil=produtor|cooperativa (links da página inicial): entra direto na demonstração desse perfil.
+const params = new URLSearchParams(location.search);
+const entrarNaVoz = params.has("voz");
+const perfil = ["produtor", "cooperativa"].includes(params.get("perfil")) ? params.get("perfil") : null;
+if (entrarNaVoz || perfil) history.replaceState(null, "", "/painel");
+// Já na demonstração com o outro perfil: troca, e o espaço de teste continua o mesmo. Conta real: não mexe.
+const entrarNoPerfil = (s) =>
+  s.usuario && !s.usuario.demo
+    ? null
+    : s.usuario?.demo && !s.usuario.voz
+      ? s.usuario.papel === perfil
+        ? null
+        : api({ acao: "trocar" })
+      : api({ acao: "demo", papel: perfil });
+(perfil
+  ? api().then(entrarNoPerfil).then(refresh)
+  : entrarNaVoz
+    ? api()
+        .then((s) => (s.usuario?.voz ? null : api({ acao: "demo", voz: true, papel: "produtor" })))
+        .then(refresh)
+        .then(() => {
+          // Com uma compra por voz em andamento, abre direto nela.
+          const p = st.pedidos?.find(aberta);
+          if (!p) return;
+          active = p.id;
+          tab = "order";
+          draw();
+        })
+    : refresh()
 ).catch(() => {
   app.innerHTML =
     '<article class="card"><h1>Painel indisponível</h1><p>Não foi possível carregar sua sessão.</p><a href="/painel">Tentar novamente</a></article>';

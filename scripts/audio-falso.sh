@@ -4,11 +4,11 @@
 # Precisa de macOS (comando say) e ffmpeg.
 # Uso: npm run dev e npm run tunel em outros terminais, depois
 #   URL=https://<endereço-do-túnel> ./scripts/audio-falso.sh
-# A página começa sozinha (?auto=75), encerra depois de 75 s e o terminal do
+# A página começa sozinha (/voz?auto=75), encerra depois de 75 s e o terminal do
 # npm run dev imprime as linhas [latencia-navegador] e [latencia-agora].
 set -euo pipefail
 origem="${URL:-http://localhost:3000}"
-sala="${origem%/}/?auto=75"
+sala="${origem%/}/voz?auto=75"
 # Permite conferir o destino no Linux/CI sem gerar áudio nem abrir o Chrome.
 if [[ "${1:-}" == "--mostrar-url" ]]; then
   printf '%s\n' "$sala"

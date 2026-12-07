@@ -6,7 +6,7 @@
 
 Projeto do hackathon **UNMUTE by Agora**, feito com o Agora Conversational AI Engine.
 
-**🌱 Experimente agora: [desenrola.daviduarte.com.br](https://desenrola.daviduarte.com.br)**
+**🌱 Experimente agora: [desenrola.daviduarte.com.br](https://desenrola.daviduarte.com.br)**. A página inicial mostra como testar e tudo o que o Desenrola faz; a demo de voz abre em [`/voz`](https://desenrola.daviduarte.com.br/voz).
 
 <img src="docs/qrcode/desenrola-qrcode-salvia.png" alt="QR code para desenrola.daviduarte.com.br" width="140">
 
@@ -59,15 +59,17 @@ A voz aparece dos dois lados, e não por moda. O fornecedor continua atendendo o
 
 ## Painel de compras
 
-O painel abre em `/painel`, com um link discreto na tela de voz. A raiz do domínio continua sendo a demo de voz. O painel tem acessos de cooperativa e de produtor: a cooperativa cadastra e importa clientes (produtores), e o produtor cadastra e importa fornecedores, busca fornecedores por região e aprova propostas com frete e prazo. Esses registros ficam em SQLite. A compra por voz grava no mesmo banco: o pedido falado vira uma cotação com o selo **por voz**, as propostas de A e B aparecem lado a lado enquanto o agente liga, e o "fecha" por voz ou o botão **Aprovar** do painel fecham a mesma compra. O link **Painel de compras** da tela de voz abre direto nessa cotação. Para rodar só o painel, sem credenciais de voz, use Node 22.13+ e `npm run painel`. Consulte o [guia de ensaio](docs/banca/OPERACAO.md).
+O painel abre em `/painel`, com um link na página inicial e outro, discreto, na tela de voz (`/voz`). O painel tem acessos de cooperativa e de produtor: a cooperativa cadastra e importa clientes (produtores), e o produtor cadastra e importa fornecedores, busca fornecedores por região e aprova propostas com frete e prazo. Esses registros ficam em SQLite. A compra por voz grava no mesmo banco: o pedido falado vira uma cotação com o selo **por voz**, as propostas de A e B aparecem lado a lado enquanto o agente liga, e o "fecha" por voz ou o botão **Aprovar** do painel fecham a mesma compra. O link **Painel de compras** da tela de voz abre direto nessa cotação. Para rodar só o painel, sem credenciais de voz, use Node 22.13+ e `npm run painel`. Consulte o [guia de ensaio](docs/banca/OPERACAO.md).
 
 ## Como testar a demo
 
-1. Abra [desenrola.daviduarte.com.br](https://desenrola.daviduarte.com.br) no computador, de fone, e permita o microfone.
+A página inicial, [desenrola.daviduarte.com.br](https://desenrola.daviduarte.com.br), tem estes passos com um botão em cada um, os caminhos para o painel e a lista do que o Desenrola faz.
+
+1. Clique em **Testar a demo de voz** (ou abra [`/voz`](https://desenrola.daviduarte.com.br/voz)) no computador, de fone, e permita o microfone.
 2. Toque no microfone e faça o pedido: *"Preciso de diesel S10 pra reabastecer até quinta, desenrola um preço de até 15 mil."* Responda o que o agente perguntar.
-3. Use os botões **Celular do A** e **Celular do B**, no topo da tela, para abrir os celulares dos fornecedores. O ideal é que outra pessoa atenda cada um, num computador diferente, para não dar eco.
+3. Abra os celulares dos fornecedores pelos botões **Celular do fornecedor A** e **B** da página inicial, ou **Celular do A** e **Celular do B** no topo da tela de voz. O ideal é que outra pessoa atenda cada um, num computador diferente, para não dar eco.
 4. Quando o celular do A tocar, atenda e negocie como fornecedor. Quando a ligação termina, o celular do B toca sozinho.
-5. O agente volta à tela do produtor com a recomendação. Diga "fecha", ou clique em **Fechar com o A**.
+5. O agente volta à tela do produtor com a recomendação. Diga "fecha", ou clique em **Fechar com o A** (ou em **Aprovar** no painel).
 
 Na demo, os fornecedores são simulados por pessoas numa tela que imita o celular. Nenhuma empresa real é chamada.
 
@@ -179,7 +181,10 @@ O Aegro mostra preços de notas fiscais passadas. Na Agrofy, o produtor pede cot
 
 | O que | Onde |
 |---|---|
-| Demo no ar | [desenrola.daviduarte.com.br](https://desenrola.daviduarte.com.br) · QR code em [`docs/qrcode/`](docs/qrcode) |
+| Demo no ar: página inicial com o mapa do que testar | [desenrola.daviduarte.com.br](https://desenrola.daviduarte.com.br) · QR code em [`docs/qrcode/`](docs/qrcode) |
+| Demo de voz (tela do produtor) | [`/voz`](https://desenrola.daviduarte.com.br/voz). Links antigos com `/?auto=N` vão para `/voz?auto=N` |
+| Celulares dos fornecedores e painel de compras | [`/fornecedor/a`](https://desenrola.daviduarte.com.br/fornecedor/a), [`/fornecedor/b`](https://desenrola.daviduarte.com.br/fornecedor/b) · [`/painel`](https://desenrola.daviduarte.com.br/painel) |
+| Tudo o que o Desenrola faz, um item por capacidade (base dos slides) | [`docs/CAPACIDADES.md`](docs/CAPACIDADES.md), com a mesma lista da página inicial ([`lib/capacidades.ts`](lib/capacidades.ts)) |
 | Estudo de negócio completo (economia, custos, mercado, fontes) | [`docs/negocio/RELATORIO-ECONOMIA.md`](docs/negocio/RELATORIO-ECONOMIA.md) |
 | Diferença de preço do diesel entre postos (ANP) | [`docs/negocio/SPREAD-DIESEL-ANP.md`](docs/negocio/SPREAD-DIESEL-ANP.md) |
 | Diferença de preço do farelo de soja (anúncios) | [`docs/negocio/SPREAD-FARELO-ANUNCIOS.md`](docs/negocio/SPREAD-FARELO-ANUNCIOS.md) |
@@ -188,7 +193,7 @@ O Aegro mostra preços de notas fiscais passadas. Na Agrofy, o produtor pede cot
 | Gravações das vozes testadas e do "hum" | [`amostras/`](amostras) |
 | Spec original do produto, usada para guiar os agentes de código | [`CLAUDE.md`](CLAUDE.md) |
 | Diagrama da arquitetura (imagem e o HTML de onde ela saiu) | [`docs/arquitetura.png`](docs/arquitetura.png) · [`docs/arquitetura.html`](docs/arquitetura.html) |
-| Código | `app/` (telas e rotas de API), `lib/` (regras: tarefa, negociação, comparação), `components/` (interface), `scripts/` (testes e deploy) |
+| Código | `app/` (página inicial em `app/page.tsx`, demo de voz em `app/voz/`, celulares e rotas de API), `lib/` (regras: tarefa, negociação, comparação), `components/` (interface), `scripts/` (testes e deploy) |
 
 ## Stack e como rodar
 

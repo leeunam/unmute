@@ -572,6 +572,14 @@ primeira palavra: 1.663, 1.100, 1.200, 1.260 e 1.353 ms.
 acima de R$ 5,89, a 1ª tática deles passa a ser a lembrança. As regras do código cobrem essa troca, mas os 7 casos não
 foram repetidos com o LLM, para não gastar crédito.
 
+## Página inicial e /voz (07/12/2026)
+
+Contagem dos testes sem LLM que o rodapé da página inicial cita ("71 testes automáticos"):
+`npx --yes tsx --test scripts/compra.test.ts scripts/historico.test.ts scripts/regras-negociador.test.ts scripts/rotacao-chaves.test.ts scripts/memoria-precos.test.ts scripts/voz-painel.test.ts`
+passa **56/56**, e `npm run test:painel` passa **15/15**: 71 no total. Com LLM, uma rodada de cada:
+`fluxo-texto.mjs 1` 1/1 (até FECHADA com A) e `negociacao-texto.mjs todos 1` 8/8 (os 7 casos e o caso h da memória
+de preços).
+
 ## Voz mais natural
 
 #### 17. A mesma fala em 11 vozes pela Agora (21/11/2026)
