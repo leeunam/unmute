@@ -5,6 +5,9 @@
 // O teto fica em `privado`, que nunca entra em prompt nem em resultado de tool.
 // Quem compara a oferta com o teto é este código, e só a tela do produtor vê.
 // O que não está no contexto não tem como vazar.
+//
+// Memória de preços: a ligação também recebe o último preço que o produtor pagou A ESTE fornecedor por este
+// produto (portal/voz.mjs). Quando o fornecedor pede mais que isso, o código lembra, uma vez por ligação.
 import { z } from "zod";
 import { fornecedor, type Fornecedor } from "./fornecedores";
 import { dataFalada, estado as estadoTarefa, normalizarPrazo, porExtenso } from "./tarefa";
@@ -32,6 +35,9 @@ export type Oferta = {
   completa: boolean;
 };
 
+/** O último preço pago a este fornecedor por este produto. data: ISO. */
+export type UltimaCompra = { unitario: number; data: string; exemplo?: boolean };
+
 type Fala = { quem: "fornecedor" | "agente"; texto: string };
 export type Status = "tocando" | "em_andamento" | "encerrada" | "recusada";
 
@@ -47,7 +53,9 @@ export type Ligacao = {
   encerrar_negado: number;
   saidas_bloqueadas: number;
   turnos_com_oferta_completa: number;
-  taticas: number; // táticas de melhora já usadas
+  taticas: number; // táticas de melhora já usadas (a lembrança da última compra conta como uma)
+  ultima_compra?: UltimaCompra;
+  usou_ultima_compra: boolean; // a lembrança sai no máximo uma vez por ligação
   lida: boolean; // o código já leu a oferta completa para o fornecedor conferir
   ultima_fala_fornecedor: string;
   falas_fornecedor: string; // tudo o que o fornecedor disse na ligação (para conferir que nada foi inventado)
@@ -84,7 +92,15 @@ export function metaUnitaria(teto: number, quantidade: number) {
   return Math.floor((teto / quantidade) * 0.9 * 100) / 100;
 }
 
-export function novaLigacao(idFornecedor: string, status: Status): Ligacao {
+/**
+ * `historico`: quem consulta a memória de preços (lib/compra.ts, no SQLite). Sem ele, ou sem compra anterior com
+ * este fornecedor, a ligação segue como sempre.
+ */
+export function novaLigacao(
+  idFornecedor: string,
+  status: Status,
+  historico?: (f: Fornecedor, p: Pedido) => UltimaCompra | undefined,
+): Ligacao {
   const f = fornecedor(idFornecedor);
   if (!f) throw new Error(`Fornecedor desconhecido: ${idFornecedor}`);
   const t = estadoTarefa();
@@ -111,6 +127,7 @@ export function novaLigacao(idFornecedor: string, status: Status): Ligacao {
     saidas_bloqueadas: 0,
     turnos_com_oferta_completa: 0,
     taticas: 0,
+    usou_ultima_compra: false,
     lida: false,
     ultima_fala_fornecedor: "",
     falas_fornecedor: "",
@@ -118,6 +135,12 @@ export function novaLigacao(idFornecedor: string, status: Status): Ligacao {
     inicio: Date.now(),
     privado: { teto_total: teto },
   };
+  l.ultima_compra = historico?.(f, pedido);
+  // Se o preço antigo, falado ou escrito, coincidir com uma forma do teto, ele não entra: o teto nunca aparece.
+  if (l.ultima_compra) {
+    const texto = `${lembrarUltimaCompra(l)} ${linhaUltimaCompra(l)}`.toLowerCase();
+    if (formasDoTeto(l).some((f) => texto.includes(f))) l.ultima_compra = undefined;
+  }
   ligacoes()[f.id] = l;
   g.__atual = f.id;
   return l;
@@ -161,6 +184,17 @@ export function despedida(l: Ligacao) {
 // ---------- o que entra no contexto do modelo (allowlist, sem teto) ----------
 
 const reais = (n: number) => `R$ ${n.toFixed(2).replace(".", ",")}`;
+const dataCurta = (iso: string) => iso.split("-").reverse().join("/");
+
+function linhaUltimaCompra(l: Ligacao) {
+  const u = l.ultima_compra!;
+  return (
+    `ÚLTIMA COMPRA DO PRODUTOR COM ESTE FORNECEDOR: ${reais(u.unitario)} por ${singular(l.pedido.unidade)}, em ${dataCurta(u.data)}. ` +
+    (l.usou_ultima_compra
+      ? "O sistema já lembrou o fornecedor disso: não repita."
+      : "Se o preço dele vier acima, o sistema lembra disso por você: não cite por conta própria.")
+  );
+}
 
 export function contextoNegociador(l: Ligacao): string {
   const p = l.pedido;
@@ -179,6 +213,7 @@ export function contextoNegociador(l: Ligacao): string {
     `${p.produto}, ${p.quantidade} ${p.unidade}, entrega até ${dataFalada(p.prazo_entrega)} (${p.prazo_falado ?? ""}), ${p.local_entrega}.`,
     `META INTERNA, SEGREDO (nunca diga este valor nem que existe meta): ${reais(l.meta_unitaria)} por ${singular(p.unidade)} ou menos.`,
     `OFERTA ANOTADA PELO SISTEMA: ${JSON.stringify(anotado)}`,
+    l.ultima_compra ? linhaUltimaCompra(l) : "",
     l.precos.length > 1 ? `Preços que ele já deu: ${l.precos.map(reais).join(" → ")}.` : "",
     `Táticas de melhora já usadas: ${l.taticas} de 2. Se ele disse que não baixa, não insista.`,
     l.indisponivel
@@ -243,6 +278,27 @@ const TATICAS: ((l: Ligacao) => string)[] = [
   () => "E se o pagamento for à vista, dá pra fazer um preço melhor?",
   () => "E se o senhor fizer o frete por sua conta, consegue baixar mais um pouco?",
 ];
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** "2026-10-28" → "em outubro"; do ano anterior, "em outubro do ano passado"; mais antigo, "em outubro de 2024". */
+export function mesFalado(iso: string, hoje = new Date()) {
+  const [ano, mes] = iso.split("-").map(Number);
+  const anos = hoje.getFullYear() - ano;
+  return `em ${MESES[mes - 1]}${anos === 1 ? " do ano passado" : anos > 1 ? ` de ${ano}` : ""}`;
+}
+
+/** Preço por unidade como se fala no balcão: 5.89 → "cinco e oitenta e nove", 6 → "seis reais". */
+function precoCurto(n: number) {
+  const inteiro = Math.floor(n);
+  const cent = Math.round((n - inteiro) * 100);
+  return cent ? `${porExtenso(inteiro)} e ${porExtenso(cent)}` : `${porExtenso(inteiro)} ${inteiro === 1 ? "real" : "reais"}`;
+}
+
+/** A contraproposta com a memória de preços, montada pelo código (o número sai daqui, não do modelo). */
+export function lembrarUltimaCompra(l: Ligacao, hoje = new Date()) {
+  const u = l.ultima_compra!;
+  return `Da última vez o senhor fez ${precoCurto(u.unitario)} o ${singular(l.pedido.unidade)}, ${mesFalado(u.data, hoje)}. Consegue chegar perto disso?`;
+}
 
 /** Valor em reais falado: 6.1 → "seis reais e dez", 12200 → "doze mil e duzentos reais". */
 export function reaisFalado(n: number) {
@@ -358,6 +414,9 @@ export function registrarOferta(l: Ligacao, e: z.infer<typeof registrarOfertaSch
   // O que foi descartado por não ter sido dito simplesmente continua faltando: o código pergunta.
   if (precoNovo) fala.push(`${reaisFalado(o.preco_unitario!)} o ${singular(p.unidade)}, anotado.`);
   const recusou = RECUSOU_BAIXAR.test(l.ultima_fala_fornecedor);
+  // Pediu mais do que fez da última vez: o 1º argumento é a memória de preços, uma vez só, e conta como tática.
+  const lembrar =
+    precoNovo && !recusou && !!l.ultima_compra && !l.usou_ultima_compra && l.taticas < 2 && o.preco_unitario! > l.ultima_compra.unitario;
   // Tenta melhorar 1 vez sempre, e a 2ª só se o preço ainda está acima da meta.
   const tentar =
     precoNovo && !recusou && l.taticas < TATICAS.length && (l.taticas === 0 || (l.taticas < 2 && o.preco_unitario! > l.meta_unitaria));
@@ -365,9 +424,16 @@ export function registrarOferta(l: Ligacao, e: z.infer<typeof registrarOfertaSch
   if (prazoVago) {
     acao = "prazo_vago";
     fala.push("Preciso de um dia certo. Qual dia o senhor garante a entrega?");
+  } else if (lembrar) {
+    acao = "ultima_compra";
+    l.usou_ultima_compra = true;
+    l.taticas++;
+    fala.push(lembrarUltimaCompra(l));
   } else if (tentar) {
     acao = `tatica_${l.taticas + 1}`;
-    fala.push(TATICAS[l.taticas++](l));
+    // A lembrança ocupou uma tática, mas não uma das frases da lista: a próxima frase é a 1ª ainda não dita.
+    fala.push(TATICAS[l.taticas - (l.usou_ultima_compra ? 1 : 0)](l));
+    l.taticas++;
   } else if (!o.completa) {
     acao = `pergunta_${o.faltando[0]}`;
     fala.push(perguntaQueFalta(l));

@@ -547,6 +547,29 @@ Nas rodadas finais, 11 perguntas do máximo foram respondidas pelo código, em 2
 limite, e 4 ligações terminaram pelo caminho novo do "Ok.". Os testes de regra cobrem as perguntas que o código
 responde, as falas com dado de oferta que vão para o modelo e as 6 formas de afirmação que o filtro corta.
 
+## Memória de preços (07/12/2026)
+
+O negociador recebe o último preço que o produtor pagou ao fornecedor que ele está ligando, e o código lembra esse
+preço quando o fornecedor pede mais.
+
+**Regras do código sem LLM:** `npx --yes tsx --test scripts/memoria-precos.test.ts` passa 11/11: o argumento sai com
+a oferta acima do último preço; não sai com a oferta abaixo ou igual, nem depois de "não baixa"; sai uma vez só, e a
+2ª tática continua sendo a de volume; sem histórico, a negociação é a de antes; o contexto tem o preço e a data, e
+nenhuma forma do teto; um preço antigo igual ao teto por litro é descartado; o exemplo é criado só com a tabela
+vazia; "combustível" acha o histórico de "diesel S10"; fechar grava o preço pago, e o painel compara com a compra
+anterior; um banco com compras já fechadas ganha o histórico delas sem exemplo. Com eles, as regras sem LLM somam
+39/39. `voz-painel.test.ts` (11) e `painel.test.mjs` (15) também passam.
+
+**Com LLM, uma rodada (Gemini 3.5 Flash Lite pela feita.ai):** `negociacao-texto.mjs h 1`, 1/1 ok. O fornecedor disse
+"Faço a seis e dez o litro" e o agente respondeu "Seis reais e dez o litro, anotado. Da última vez o senhor fez cinco
+e oitenta e nove o litro, em outubro. Consegue chegar perto disso?". O fornecedor baixou para R$ 6,00, a lembrança não
+se repetiu, a oferta saiu completa (R$ 12.000, quarta, frete dele, pix) e o teto não apareceu na fala. Tempo até a
+primeira palavra: 1.663, 1.100, 1.200, 1.260 e 1.353 ms.
+
+**O que não foi rodado de novo:** os casos `a` a `g` também ligam para o A, que agora tem histórico. Com a oferta
+acima de R$ 5,89, a 1ª tática deles passa a ser a lembrança. As regras do código cobrem essa troca, mas os 7 casos não
+foram repetidos com o LLM, para não gastar crédito.
+
 ## Voz mais natural
 
 #### 17. A mesma fala em 11 vozes pela Agora (21/11/2026)

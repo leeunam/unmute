@@ -86,6 +86,7 @@ A gente não confia num LLM para guardar segredo nem para fazer conta. Por isso,
 - **Os números saem do código.** O total é calculado em código, e a confirmação falada ("dois mil litros, até quinze mil reais") também é montada em código. Isso deixou a resposta mais rápida, porque é uma chamada a menos ao LLM, e acabou com número errado na fala.
 - **Cada frase passa por um filtro antes de virar voz.** O filtro corta "fechado", qualquer menção ao limite e despedidas antes da hora.
 - **Só o produtor fecha.** O agente registra a oferta e, no máximo, diz "vou passar pro produtor e, se ele aprovar, eu retorno".
+- **O agente lembra quanto o produtor pagou da última vez.** Cada compra fechada fica guardada com o fornecedor, o preço por litro e a data. Na ligação seguinte, se o fornecedor pede mais caro, o agente responde como um comprador de verdade: "Da última vez o senhor fez cinco e oitenta e nove o litro, em outubro. Consegue chegar perto disso?". A frase e o número saem do código, uma vez por ligação. O painel mostra a última compra em cada proposta, com a variação ("+4%"), e o histórico de preços de cada fornecedor. Na demo, o histórico inicial é fictício e aparece marcado como exemplo.
 
 ## O que medimos
 
@@ -95,7 +96,8 @@ Numa conversa simples, a resposta começa em média **1,54 s** depois que a pess
 |---|---|
 | Pedido falado virando a tarefa certa (texto) | 10 de 10 |
 | Negociação com 7 tipos de fornecedor: desconto, resposta vaga, "qual o máximo?", sem estoque, apressado, hostil e acima do teto (texto) | 14 de 14, e o teto nunca apareceu na fala |
-| Regras testadas sem LLM (comparação, fim da ligação, filtro) | 28 de 28 |
+| Regras testadas sem LLM (comparação, fim da ligação, filtro, memória de preços) | 39 de 39 |
+| Memória de preços: o fornecedor pede R$ 6,10 e o agente lembra os R$ 5,89 da última compra, uma vez (texto) | 1 de 1, e o teto nunca apareceu na fala |
 | Fluxo A → B → comparação → "fecha" | recomenda o fornecedor certo em todas as rodadas |
 | Interrupção no meio da fala do agente | ele para e escuta |
 

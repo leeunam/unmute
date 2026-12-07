@@ -259,6 +259,7 @@ function dashboard() {
         : `<p class="sep"><a class="src" href="/">Testar a negociação por voz</a><small> · As cotações por voz ficam na sala da voz.</small> ${btn("Ver a sala da voz", "demoVoz", "link")}</p>`
       : '<p class="sep muted">Cada produtor mantém suas propostas e seu teto de compra em uma área privada.</p>',
     "</article>",
+    prod ? historicoPrecos() : "",
     "</div>",
   );
 }
@@ -416,6 +417,55 @@ function etapas(p) {
     "</ol>",
   );
 }
+// ---------- memória de preços (portal/voz.mjs grava ao fechar; aqui só se mostra) ----------
+// "R$ 5,89/L": por litro abrevia; outra unidade vai no singular ("R$ 98,00/saco").
+const porUnidade = (unidade) => (/^litros?$/i.test(unidade || "litros") ? "L" : esc(String(unidade).replace(/s$/, "")));
+const diaMes = (iso) => iso.split("-").reverse().slice(0, 2).join("/");
+/** "+4%" contra a última compra; arredondado, sem casas. */
+function variacao(atual, antes) {
+  const pct = Math.round(((atual - antes) / antes) * 100);
+  return pct === 0 ? "mesmo preço" : `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`;
+}
+function ultimaCompra(p, o) {
+  const u = o.ultima;
+  if (!u) return "";
+  const v = o.unitario !== null ? variacao(o.unitario, u.unitario) : "";
+  const cls = o.unitario === null ? "" : o.unitario > u.unitario ? " sobe" : " desce";
+  return html(
+    `<p class="ultima${cls}">Última compra: <b>${money(u.unitario)}/${porUnidade(unidade(p))}</b> em ${diaMes(u.data)}`,
+    v ? ` <span class="var">${v}</span>` : "",
+    u.exemplo ? ' <span class="muted">(exemplo)</span>' : "",
+    "</p>",
+  );
+}
+function historicoPrecos() {
+  if (!st.precos?.length) return "";
+  const porFornecedor = {};
+  for (const x of st.precos) (porFornecedor[x.fornecedor] ??= []).push(x);
+  return html(
+    '<article class="card historico">',
+    '<p class="kicker">Memória de preços</p>',
+    "<h2>O que você pagou</h2>",
+    "<p>O agente lembra o último preço de cada fornecedor quando ele pede mais caro.</p>",
+    Object.entries(porFornecedor).map(([nome, linhas]) =>
+      html(
+        '<div class="row">',
+        `<b>${esc(nome)}</b>`,
+        '<ul class="precos">',
+        linhas.map(
+          (x) =>
+            `<li><span>${esc(x.produto)} · ${x.quant.toLocaleString("pt-BR")} ${porUnidade(x.unidade)}</span><span><b>${money(x.unitario)}/${porUnidade(x.unidade)}</b> em ${dt(x.data)}${x.exemplo ? ' <span class="pill">exemplo</span>' : ""}</span></li>`,
+        ),
+        "</ul>",
+        "</div>",
+      ),
+    ),
+    st.precos.some((x) => x.exemplo)
+      ? '<p class="muted">Os marcados como exemplo são fictícios, para a demonstração.</p>'
+      : "",
+    "</article>",
+  );
+}
 const dado = (rotulo, v) => `<div><dt>${rotulo}</dt><dd>${v ? esc(v) : '<span class="muted">aguardando</span>'}</dd></div>`;
 function propostaVoz(p, o, i) {
   const marcas = o.marcas === null ? null : o.marcas.split(",").filter(Boolean);
@@ -433,6 +483,7 @@ function propostaVoz(p, o, i) {
     "</div>",
     `<p class="total">${o.total !== null ? money(o.total) : "—"}</p>`,
     `<small>${o.unitario !== null ? `${money(o.unitario)} por ${esc(unidade(p).replace(/s$/, ""))} · ` : ""}${o.frete ? "total com frete" : "frete ainda não combinado"}</small>`,
+    ultimaCompra(p, o),
     "<dl>",
     dado("Entrega", o.entrega && dt(o.entrega)),
     dado("Frete", o.frete),

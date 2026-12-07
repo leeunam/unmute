@@ -48,3 +48,7 @@ export function gravarComparacaoVoz(id: number, frase: string, avaliadas: { nome
 export function fecharPedidoVoz(id: number, ofertaId: number): { ok: boolean; erro?: string };
 export function retomarPedidoVoz(janela?: number): number | undefined;
 export function interromperPedidosVoz(exceto?: number): void;
+export type PrecoPagoRow = { unitario: number; quant: number; data: string; exemplo: 0 | 1 };
+export function ultimoPreco(dono: number, fornecedor: string, produto: string, unidade?: string | null, antesDe?: number): PrecoPagoRow | undefined;
+export function ultimoPrecoVoz(fornecedor: string, produto: string, unidade: string): { unitario: number; data: string; exemplo: boolean } | undefined;
+export function precosPagos(dono: number): (PrecoPagoRow & { fornecedor: string; produto: string; unidade: string })[];
