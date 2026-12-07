@@ -342,12 +342,15 @@ export default function Landing() {
           </p>
         </section>
 
-        {/* A história em três tempos. */}
+        {/* A história em três tempos, contada pela rolagem. */}
         <section data-slot="secao" aria-labelledby="como-funciona" className="pt-24 sm:pt-32">
-          <Titulo id="como-funciona" sobre="Como funciona" className="mb-12 sm:mb-16">
-            Três tempos, e a compra está feita.
-          </Titulo>
-          <TresTempos />
+          <TresTempos
+            titulo={
+              <Titulo id="como-funciona" sobre="Como funciona">
+                Três tempos, e a compra está feita.
+              </Titulo>
+            }
+          />
         </section>
       </div>
 
