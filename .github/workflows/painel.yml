@@ -17,7 +17,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run test:painel
       - name: Verificar as regras da compra e da voz sem serviços externos
-        run: npx --yes tsx@4.20.6 --test scripts/compra.test.ts scripts/historico.test.ts scripts/regras-negociador.test.ts scripts/rotacao-chaves.test.ts
+        run: npx --yes tsx@4.20.6 --test scripts/compra.test.ts scripts/historico.test.ts scripts/regras-negociador.test.ts scripts/rotacao-chaves.test.ts scripts/memoria-precos.test.ts
       - name: Conferir a rota do ensaio de voz sem abrir o microfone
         shell: bash
         run: |
