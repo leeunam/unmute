@@ -67,7 +67,9 @@ function Proposta({
         </span>
         <span className="line-clamp-2 min-h-[2lh] pt-[2px] leading-tight">{nome}</span>
       </p>
-      <p className="mt-2 font-[Georgia,serif] text-[21px] leading-none font-semibold text-[#16382c] tabular-nums">{total}</p>
+      <p className="mt-2 font-[Georgia,serif] text-[21px] leading-none whitespace-nowrap max-[359px]:text-[17px] font-semibold text-[#16382c] tabular-nums">
+        {total}
+      </p>
       <p className="mt-1 text-[10px] text-[#4e6255]">{unitario} por litro · total com frete</p>
       <p className="mt-1.5 rounded-[6px] bg-[#f5f6ee] px-1.5 py-1 text-[10px] leading-snug text-[#24362d] tabular-nums">
         Última compra: <b className="whitespace-nowrap">{ultima}/L</b>{" "}
