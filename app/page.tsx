@@ -21,14 +21,13 @@ import {
   Plant,
   Scales,
   SquaresFour,
-  Storefront,
   Timer,
   Trophy,
-  UsersThree,
 } from "@phosphor-icons/react/dist/ssr";
 import type { IconProps } from "@phosphor-icons/react";
 import { Bebas_Neue } from "next/font/google";
 import { buttonVariants } from "@/components/ui/button";
+import { Caminhos } from "@/components/landing/caminhos";
 import { DemoConversa } from "@/components/landing/demo-conversa";
 import { Grama } from "@/components/landing/grama";
 import { TresTempos } from "@/components/landing/tres-tempos";
@@ -210,30 +209,6 @@ const PASSOS: { titulo: string; texto: ReactNode; botoes: ReactNode }[] = [
   },
 ];
 
-const CAMINHOS: { titulo: string; texto: string; icone: Icone; links: { href: string; rotulo: string; aba?: boolean }[] }[] = [
-  {
-    titulo: "Painel do produtor",
-    texto: "As cotações, as propostas lado a lado com frete e prazo, o que você pagou a cada fornecedor e a busca por região.",
-    icone: Storefront,
-    links: [{ href: "/painel?perfil=produtor", rotulo: "Abrir o painel do produtor" }],
-  },
-  {
-    titulo: "Painel da cooperativa",
-    texto: "Os cooperados, a última cotação de cada um, o convite para novos e a importação da base por CSV.",
-    icone: UsersThree,
-    links: [{ href: "/painel?perfil=cooperativa", rotulo: "Abrir o painel da cooperativa" }],
-  },
-  {
-    titulo: "Celular do fornecedor",
-    texto: "A tela que imita o telefone de quem vende. Toca quando o agente liga. Nenhuma empresa real é chamada.",
-    icone: DeviceMobile,
-    links: [
-      { href: "/fornecedor/a", rotulo: "Celular do A", aba: true },
-      { href: "/fornecedor/b", rotulo: "Celular do B", aba: true },
-    ],
-  },
-];
-
 export default function Landing() {
   return (
     <main className={`${bebas.variable} tela overflow-x-clip bg-[#fbfcfa] text-tinta`}>
@@ -342,12 +317,15 @@ export default function Landing() {
           </p>
         </section>
 
-        {/* A história em três tempos. */}
+        {/* A história em três tempos, contada pela rolagem. */}
         <section data-slot="secao" aria-labelledby="como-funciona" className="pt-24 sm:pt-32">
-          <Titulo id="como-funciona" sobre="Como funciona" className="mb-12 sm:mb-16">
-            Três tempos, e a compra está feita.
-          </Titulo>
-          <TresTempos />
+          <TresTempos
+            titulo={
+              <Titulo id="como-funciona" sobre="Como funciona">
+                Três tempos, e a compra está feita.
+              </Titulo>
+            }
+          />
         </section>
       </div>
 
@@ -402,28 +380,7 @@ export default function Landing() {
           </ol>
 
           <h3 className="mt-16 text-[13px] font-semibold tracking-[0.08em] text-palha uppercase">Outros caminhos, sem microfone</h3>
-          <ul className="mt-4 grid gap-3 md:grid-cols-3">
-            {CAMINHOS.map((c) => (
-              <li key={c.titulo} className="flex flex-col rounded-[20px] bg-nevoa p-6">
-                <c.icone weight="duotone" className="size-7 text-campo-2" />
-                <p className="mt-4 text-[17px] font-semibold">{c.titulo}</p>
-                <p className="mt-1.5 flex-1 text-[15px] leading-relaxed text-palha">{c.texto}</p>
-                <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
-                  {c.links.map((l) => (
-                    <a
-                      key={l.href}
-                      href={l.href}
-                      {...(l.aba ? novaAba : {})}
-                      className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-campo-2 underline-offset-4 hover:underline"
-                    >
-                      {l.rotulo}
-                      <ArrowRight className="size-4" />
-                    </a>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <Caminhos />
         </section>
 
         {/* O que já funciona: a lista de lib/capacidades.ts, sem tirar nem pôr. */}
